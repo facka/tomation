@@ -1624,6 +1624,102 @@ function sendStepToRuntime(step, stepIndex) {
   );
 }
 
+var CONTENT_SCRIPT_UNAVAILABLE_ERROR =
+  'Content script not available on this tab. Reload the page and try again.';
+
+/**
+ * Send a message to the content script on the locked tab, tolerating a page
+ * load in progress.
+ *
+ * A step can reload or navigate the page (a click that submits a form, a
+ * "Save" that refreshes, ...). The next step is then sent while the old
+ * document is gone and the new one has not injected the content script yet, so
+ * `tabs.sendMessage` fails with "Could not establish connection". That is
+ * expected during a load, not a failure of the test, so keep retrying until the
+ * script answers.
+ *
+ * Gives up (resolving the "Content script not available" result) when:
+ *   - the 10s budget is spent (same budget a Navigate step allows), or
+ *   - the tab has been fully loaded ('complete') for 3s and the script still
+ *     does not answer, i.e. it was genuinely never injected, or
+ *   - the tab no longer exists, or the run was stopped.
+ * The target tab is re-read on every attempt, so the retry follows a tab switch
+ * (a step opened a new tab) or a fallback (the locked tab was closed).
+ * Errors other than a missing connection are rethrown unchanged so the callers'
+ * existing handling (e.g. "message channel closed") still applies. A message that
+ * fails with a missing connection was never delivered, so retrying cannot run a
+ * step twice.
+ *
+ * @param {object} msg - the message to deliver
+ * @returns {Promise<object>} the content script's response, or
+ *   { ok: false, error } when it never became available
+ */
+function sendMessageToLockedTab(msg) {
+  var deadline = Date.now() + 10000;
+  var completeSince = null;
+
+  function notAvailable() {
+    return { ok: false, error: CONTENT_SCRIPT_UNAVAILABLE_ERROR };
+  }
+
+  function pause(ms) {
+    return new Promise(function (resolve) { setTimeout(resolve, ms); });
+  }
+
+  // The tab being targeted can change while we retry: a step may have opened a
+  // new tab (tab tracker switch) or closed the locked one (fallback to the
+  // previous tab). The target is therefore re-read on every attempt, and the new
+  // tab gets a fresh budget.
+  function retargeted(fromTabId) {
+    if (runState.lockedTabId === fromTabId) return false;
+    deadline = Date.now() + 10000;
+    completeSince = null;
+    return true;
+  }
+
+  function attempt() {
+    var tabId = runState.lockedTabId;
+    return api.tabs.sendMessage(tabId, msg).catch(function (error) {
+      var errMsg = (error && error.message) || '';
+      if (errMsg.indexOf('Could not establish connection') === -1) {
+        throw error;
+      }
+      if (runState.stopRequested) {
+        return notAvailable();
+      }
+
+      // A new tab is opening: let the tab switch settle (the step loop does the
+      // same before dispatching), then continue in whichever tab is now locked.
+      var pending = runState.pendingTabSwitch && runState.pendingTabSwitch.promise;
+      return Promise.resolve(pending).then(function () {
+        if (retargeted(tabId)) return attempt();
+        if (Date.now() >= deadline) return notAvailable();
+
+        return Promise.resolve(api.tabs.get(tabId)).then(function (tab) {
+          if (tab && tab.status === 'complete') {
+            if (completeSince === null) {
+              completeSince = Date.now();
+            } else if (Date.now() - completeSince >= 3000) {
+              return notAvailable();
+            }
+          } else {
+            completeSince = null;
+          }
+          return pause(250).then(attempt);
+        }, function () {
+          // The tab is gone. If it was the locked tab the tracker falls back to
+          // the previous tab; give that a moment to register, then follow it.
+          return pause(300).then(function () {
+            return retargeted(tabId) ? attempt() : notAvailable();
+          });
+        });
+      });
+    });
+  }
+
+  return attempt();
+}
+
 /**
  * Internal: build the EXECUTE_STEP message and send it to the runtime content
  * script, returning its response. Attribution tracking is handled by the
@@ -1668,11 +1764,8 @@ function dispatchStepToRuntime(step, stepIndex) {
     }
   }
 
-  return api.tabs.sendMessage(runState.lockedTabId, msg).catch(function (error) {
+  return sendMessageToLockedTab(msg).catch(function (error) {
     var errMsg = (error && error.message) || '';
-    if (errMsg.indexOf('Could not establish connection') !== -1) {
-      return { ok: false, error: 'Content script not available on this tab. Reload the page and try again.' };
-    }
     if (errMsg.indexOf('message channel closed') !== -1) {
       // The content script on the locked tab was torn down before it could
       // call sendResponse — typically because the step itself opened a new
@@ -2762,12 +2855,7 @@ function sendUploadToRuntime(step, currentIndex, fileDataUrl, mimeType) {
     msg.mimeType = mimeType;
   }
 
-  return api.tabs.sendMessage(runState.lockedTabId, msg).catch(function (error) {
-    if (error && error.message && error.message.indexOf('Could not establish connection') !== -1) {
-      return { ok: false, error: 'Content script not available on this tab. Reload the page and try again.' };
-    }
-    throw error;
-  }).then(function (result) {
+  return sendMessageToLockedTab(msg).then(function (result) {
     if (runState.stopRequested) return finishRun();
 
     var ok = result && result.ok;
@@ -3954,6 +4042,7 @@ if (typeof module !== 'undefined' && module.exports) {
     generateRandom: generateRandom,
     resolveValue: resolveValue,
     resolveTestData: resolveTestData,
+    sendMessageToLockedTab: sendMessageToLockedTab,
     resolveCrossDataReferences: resolveCrossDataReferences,
     evaluateCondition: evaluateCondition,
     flattenSteps: flattenSteps,
