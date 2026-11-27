@@ -6,8 +6,8 @@ Implementation is in JavaScript (and TypeScript for the panel and VS Code extens
 
 ## Tasks
 
-- [ ] 1. DSL builder
-  - [ ] 1.1 Add the `ApiCall(url)` fluent builder to `packages/dsl/index.js` and its types to `packages/dsl/index.d.ts`
+- [x] 1. DSL builder
+  - [x] 1.1 Add the `ApiCall(url)` fluent builder to `packages/dsl/index.js` and its types to `packages/dsl/index.d.ts`
     - Chain methods: `.method`, `.headers`, `.jsonBody`, `.rawBody`, `.status`, `.timeout`, `.secret`, `.save`, `.saveStatus`, `.inPage`
     - Defaults: `method: 'GET'`, `pageContext: false`; the builder is the step descriptor, as `AssertRequest` is
     - Export `ApiCall` alongside the existing actions
