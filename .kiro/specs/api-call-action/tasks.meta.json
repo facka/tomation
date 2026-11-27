@@ -19,6 +19,39 @@
         "chatSessionId": "sess_41ea6358-7fce-493a-98a3-4b7f6109ed40",
         "timestamp": 1795786484043
       }
+    ],
+    "2.1 Implement `extractApiCallStep` in `packages/compiler/src/parser.js`": [
+      {
+        "executionId": "66da8378-7a65-44b4-8bfd-eeabf39754d8",
+        "chatSessionId": "sess_6dbe78b3-53d6-47ad-bfc3-efeb1994c6cf",
+        "timestamp": 1795788669224
+      },
+      {
+        "executionId": "66da8378-7a65-44b4-8bfd-eeabf39754d8",
+        "chatSessionId": "sess_6dbe78b3-53d6-47ad-bfc3-efeb1994c6cf",
+        "timestamp": 1795788765334
+      }
+    ],
+    "2.2 Register `apiCall` in `KNOWN_ACTIONS` in `packages/compiler/src/validator.js`": [
+      {
+        "executionId": "66da8378-7a65-44b4-8bfd-eeabf39754d8",
+        "chatSessionId": "sess_6dbe78b3-53d6-47ad-bfc3-efeb1994c6cf",
+        "timestamp": 1795788766138
+      }
+    ],
+    "2.4 Create `packages/compiler/src/printer.js` with `printApiCallStep`": [
+      {
+        "executionId": "66da8378-7a65-44b4-8bfd-eeabf39754d8",
+        "chatSessionId": "sess_6dbe78b3-53d6-47ad-bfc3-efeb1994c6cf",
+        "timestamp": 1795788766640
+      }
+    ],
+    "2. Compiler: parser, validator and printer": [
+      {
+        "executionId": "66da8378-7a65-44b4-8bfd-eeabf39754d8",
+        "chatSessionId": "sess_6dbe78b3-53d6-47ad-bfc3-efeb1994c6cf",
+        "timestamp": 1795788766835
+      }
     ]
   }
 }

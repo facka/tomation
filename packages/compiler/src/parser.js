@@ -2418,6 +2418,229 @@ function extractRegexLiteral(node) {
 }
 
 /**
+ * Parse a `.status(s)` argument into a status criterion with strict validation.
+ *
+ * Accepted forms: integer 100-599, `Nxx` class string (N in 1-5), `{ min, max }`
+ * inclusive range (integers 100-599, min <= max), or a list of 1-20 integers /
+ * `Nxx` strings. Lists produce `{ kind: 'list', items }`.
+ *
+ * @param {object} node - AST node for the argument
+ * @returns {{ value: object }|{ error: string }}
+ */
+function parseStatusCriterion(node) {
+  const isCode = (n) => typeof n === 'number' && Number.isInteger(n) && n >= 100 && n <= 599;
+  const isClass = (s) => typeof s === 'string' && /^[1-5]xx$/i.test(s);
+
+  if (!node) return { error: 'missing value' };
+
+  if (node.type === 'ArrayExpression') {
+    const raw = extractLiteralValue(node);
+    if (!Array.isArray(raw) || raw.length < 1 || raw.length > 20) {
+      return { error: 'list must contain 1 to 20 entries' };
+    }
+    for (const item of raw) {
+      if (!isCode(item) && !isClass(item)) {
+        return { error: 'list entry ' + JSON.stringify(item) + ' is not an integer 100-599 or an Nxx pattern' };
+      }
+    }
+    return { value: { kind: 'list', items: raw } };
+  }
+
+  if (node.type === 'ObjectExpression') {
+    const obj = extractLiteralValue(node);
+    if (!obj || !isCode(obj.min) || !isCode(obj.max) || obj.min > obj.max) {
+      return { error: 'range must be { min, max } with integers 100-599 and min <= max' };
+    }
+    return { value: { kind: 'range', min: obj.min, max: obj.max } };
+  }
+
+  const str = extractString(node);
+  if (str !== null) {
+    if (!isClass(str)) return { error: JSON.stringify(str) + ' is not an Nxx pattern' };
+    const lo = parseInt(str[0], 10) * 100;
+    return { value: { kind: 'range', min: lo, max: lo + 99 } };
+  }
+
+  const num = extractNumber(node);
+  if (num !== null) {
+    if (!isCode(num)) return { error: String(num) + ' is not an integer between 100 and 599' };
+    return { value: { kind: 'exact', value: num } };
+  }
+
+  return { error: 'unsupported argument form' };
+}
+
+/**
+ * Reconstruct an `apiCall` step descriptor from an ApiCall(...) fluent call chain.
+ * Mirrors the DSL builder in packages/dsl/index.js.
+ *
+ * Recognized chain: ApiCall(url).method(m).headers(obj).jsonBody(obj).rawBody(str)
+ *   .status(s).timeout(ms).secret(...names).save(key, jsonPath?).saveStatus(key).inPage()
+ *
+ * @param {object} exprNode - expression AST node (outermost CallExpression of the chain)
+ * @param {string} filePath - current file path for warnings
+ * @param {Array} warnings - mutable warnings array (compile errors are pushed here)
+ * @param {object} constBindings - const bindings (scalars used to resolve URL templates)
+ * @returns {object|null|undefined} the step; null when invalid (error recorded, step not
+ *   emitted); undefined when exprNode is not an ApiCall chain
+ */
+function extractApiCallStep(exprNode, filePath, warnings, constBindings) {
+  if (!exprNode || exprNode.type !== 'CallExpression') return undefined;
+  if (!warnings) warnings = [];
+
+  const chain = [];
+  let current = exprNode;
+  while (
+    current &&
+    current.type === 'CallExpression' &&
+    current.callee &&
+    current.callee.type === 'MemberExpression' &&
+    current.callee.property &&
+    current.callee.property.type === 'Identifier'
+  ) {
+    chain.push({ name: current.callee.property.name, args: current.arguments || [] });
+    current = current.callee.object;
+  }
+
+  if (
+    !current ||
+    current.type !== 'CallExpression' ||
+    !current.callee ||
+    current.callee.type !== 'Identifier' ||
+    current.callee.name !== 'ApiCall'
+  ) {
+    return undefined;
+  }
+
+  const line = lineOf(exprNode);
+  const fail = (message) => {
+    warnings.push({ message: `${message} at ${filePath}:${line}`, filePath, line });
+    return null;
+  };
+
+  // Chain was collected outer→inner; process in declaration order.
+  chain.reverse();
+
+  // --- URL (Req 1.8, 1.10) ---
+  const urlArg = current.arguments && current.arguments[0];
+  const scalars = (constBindings && constBindings.__scalars) || {};
+  const url = urlArg ? resolveStaticUrl(urlArg, scalars) : null;
+  if (url === null || url === '') {
+    return fail('ApiCall requires a non-empty URL string');
+  }
+
+  const ACCEPTED_METHODS = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'];
+  let method = 'GET';
+  let pageContext = false;
+  const opt = {};
+
+  for (let i = 0; i < chain.length; i++) {
+    const link = chain[i];
+    const a0 = link.args[0];
+    switch (link.name) {
+      case 'method': { // case-sensitive uppercase (Req 1.4, 1.9)
+        const m = extractString(a0);
+        if (m === null || ACCEPTED_METHODS.indexOf(m) === -1) {
+          const shown = m === null ? '(non-string value)' : JSON.stringify(m);
+          return fail(`ApiCall has invalid method ${shown}; accepted methods are ${ACCEPTED_METHODS.join(', ')}`);
+        }
+        method = m;
+        break;
+      }
+      case 'headers': {
+        const obj = extractLiteralValue(a0);
+        if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
+          return fail('ApiCall .headers() requires an object literal');
+        }
+        opt.headers = obj;
+        break;
+      }
+      case 'jsonBody': {
+        const val = extractLiteralValue(a0);
+        if (val === undefined) return fail('ApiCall .jsonBody() requires a static JSON value');
+        opt.jsonBody = val;
+        break;
+      }
+      case 'rawBody': {
+        const str = extractString(a0);
+        if (str === null) return fail('ApiCall .rawBody() requires a string');
+        opt.rawBody = str;
+        break;
+      }
+      case 'status': { // Req 4.3, 4.4
+        const parsed = parseStatusCriterion(a0);
+        if (parsed.error) return fail(`ApiCall has invalid .status(...) value: ${parsed.error}`);
+        opt.status = parsed.value;
+        break;
+      }
+      case 'timeout': { // Req 1.2, 1.12
+        const ms = extractNumber(a0);
+        if (ms === null || !Number.isInteger(ms) || ms < 1 || ms > 600000) {
+          const shown = ms === null ? '(non-numeric value)' : String(ms);
+          return fail(`ApiCall has invalid timeout ${shown}; timeout must be an integer from 1 to 600000 milliseconds`);
+        }
+        opt.timeoutMs = ms;
+        break;
+      }
+      case 'secret': {
+        const names = [];
+        for (const arg of link.args) {
+          const s = extractString(arg);
+          if (s === null) return fail('ApiCall .secret() requires string names');
+          names.push(s);
+        }
+        opt.secretNames = names;
+        break;
+      }
+      case 'save': { // Req 1.14
+        const key = extractString(a0);
+        if (key === null) return fail('ApiCall .save() requires a string key');
+        if (key === '') return fail('ApiCall .save() has an empty key');
+        opt.saveKey = key;
+        const p = link.args[1] ? extractString(link.args[1]) : null;
+        if (link.args[1] && p === null) return fail('ApiCall .save() JSON path must be a string');
+        if (p) opt.saveJsonPath = p;
+        break;
+      }
+      case 'saveStatus': { // Req 1.14
+        const key = extractString(a0);
+        if (key === null) return fail('ApiCall .saveStatus() requires a string key');
+        if (key === '') return fail('ApiCall .saveStatus() has an empty key');
+        opt.saveStatusKey = key;
+        break;
+      }
+      case 'inPage': {
+        pageContext = true;
+        break;
+      }
+      default: {
+        warnings.push({
+          message: `Unknown ApiCall method ".${link.name}()" at ${filePath}:${line}`,
+          filePath,
+          line,
+        });
+        break;
+      }
+    }
+  }
+
+  // --- Cross-field checks (Req 1.11, 1.13) ---
+  if (opt.jsonBody !== undefined && opt.rawBody !== undefined) {
+    return fail('ApiCall allows only one body form: use either .jsonBody() or .rawBody(), not both');
+  }
+  if (method === 'GET' && (opt.jsonBody !== undefined || opt.rawBody !== undefined)) {
+    return fail('ApiCall GET requests do not accept a body');
+  }
+
+  const step = { action: 'apiCall', method: method, url: url, pageContext: pageContext };
+  const order = ['headers', 'jsonBody', 'rawBody', 'status', 'timeoutMs', 'secretNames', 'saveKey', 'saveJsonPath', 'saveStatusKey'];
+  for (const k of order) {
+    if (opt[k] !== undefined) step[k] = opt[k];
+  }
+  return step;
+}
+
+/**
  * Reconstruct an `assertRequest` step descriptor from an AssertRequest(...) fluent
  * call chain in the AST. Mirrors the DSL builder in packages/dsl/index.js so the
  * compiled spec `steps[]` carries the intact { action, matcher, expectation } shape.
@@ -2515,10 +2738,13 @@ function extractAssertRequestStep(exprNode, filePath, warnings, constBindings) {
         if (str !== null) matcher.body = { kind: 'raw', value: str };
         break;
       }
-      case 'status': { // int, Nxx string, or { min, max } range (Req 6.9, 6.10)
+      case 'status': { // int, Nxx string, { min, max } range, or list (Req 6.9, 6.10)
         const str = extractString(a0);
         const num = extractNumber(a0);
-        if (str !== null && /^[1-5]xx$/i.test(str)) {
+        if (a0 && a0.type === 'ArrayExpression') {
+          const listResult = parseStatusCriterion(a0);
+          if (listResult.value) matcher.status = listResult.value;
+        } else if (str !== null && /^[1-5]xx$/i.test(str)) {
           const lo = parseInt(str[0], 10) * 100;
           matcher.status = { kind: 'range', min: lo, max: lo + 99 };
         } else if (a0 && a0.type === 'ObjectExpression') {
@@ -2568,6 +2794,13 @@ function extractStep(exprNode, filePath, declaredTaskNames, warnings, constBindi
   {
     const assertReqStep = extractAssertRequestStep(exprNode, filePath, warnings, constBindings);
     if (assertReqStep) return assertReqStep;
+  }
+
+  // Pattern: ApiCall(url).method(m).headers(obj)...inPage()
+  // undefined → not an ApiCall chain; null → invalid ApiCall (error recorded, no step emitted).
+  {
+    const apiCallStep = extractApiCallStep(exprNode, filePath, warnings, constBindings);
+    if (apiCallStep !== undefined) return apiCallStep;
   }
 
   // Pattern: SaveText(el).as(key) / SaveAttribute(el, attr).as(key) / SaveValue(el).as(key) / Save(expr).as(key)
@@ -5365,4 +5598,4 @@ function parseSource(source, filePath, rawSource, options) {
 // Exports
 // ---------------------------------------------------------------------------
 
-module.exports = { parseFile, parseSource, extractElement, extractXPathElement, extractTask, extractTest, extractAutomation, extractComponent, extractComponentInstance, extractStep, extractElementRef, extractTableAccessor, normalizeCellSelector, resolveTarget, extractAssertRequestStep, extractLiteralValue, extractRegexLiteral, extractIfStep, extractWhenStep, extractCondition, extractParamPath, resolveRhsReference, usesNewConditionConstruct, extractValueExpression, extractDateHelperCall, extractRuntimeTemplate, extractMatcherCall, extractAutomationParamTypes, parseDataDeclaration, unwrapDataCall, parseDataTemplate, buildConstBindings, buildEnumBindings, resolveConstMemberExpression, DAY_OFFSET_HELPERS, MONTH_BOUNDARY_HELPERS };
+module.exports = { parseFile, parseSource, extractElement, extractXPathElement, extractTask, extractTest, extractAutomation, extractComponent, extractComponentInstance, extractStep, extractElementRef, extractTableAccessor, normalizeCellSelector, resolveTarget, extractAssertRequestStep, extractApiCallStep, parseStatusCriterion, extractLiteralValue, extractRegexLiteral, extractIfStep, extractWhenStep, extractCondition, extractParamPath, resolveRhsReference, usesNewConditionConstruct, extractValueExpression, extractDateHelperCall, extractRuntimeTemplate, extractMatcherCall, extractAutomationParamTypes, parseDataDeclaration, unwrapDataCall, parseDataTemplate, buildConstBindings, buildEnumBindings, resolveConstMemberExpression, DAY_OFFSET_HELPERS, MONTH_BOUNDARY_HELPERS };

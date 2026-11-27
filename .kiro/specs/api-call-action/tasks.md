@@ -13,8 +13,8 @@ Implementation is in JavaScript (and TypeScript for the panel and VS Code extens
     - Export `ApiCall` alongside the existing actions
     - _Requirements: 1.1, 1.3, 1.7, 1.8_
 
-- [ ] 2. Compiler: parser, validator and printer
-  - [ ] 2.1 Implement `extractApiCallStep` in `packages/compiler/src/parser.js`
+- [x] 2. Compiler: parser, validator and printer
+  - [x] 2.1 Implement `extractApiCallStep` in `packages/compiler/src/parser.js`
     - Walk the call chain like `extractAssertRequestStep` and call it from `extractStep` before the task-call fallback
     - Emit `{ action, method, url, pageContext }` plus only the declared optional fields (`headers`, `jsonBody`, `rawBody`, `status`, `timeoutMs`, `secretNames`, `saveKey`, `saveJsonPath`, `saveStatusKey`)
     - Compile errors (step not emitted): invalid method (case-sensitive; names it and lists accepted methods), missing or empty URL, body on GET, timeout not an integer in 1 to 600000, both `jsonBody` and `rawBody`, empty `.save`/`.saveStatus` key, invalid `.status(...)`
@@ -22,7 +22,7 @@ Implementation is in JavaScript (and TypeScript for the panel and VS Code extens
     - Make sure the step compiles identically inside tasks, conditional blocks and automations
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 1.10, 1.11, 1.12, 1.13, 1.14, 4.3, 4.4_
 
-  - [ ] 2.2 Register `apiCall` in `KNOWN_ACTIONS` in `packages/compiler/src/validator.js`
+  - [x] 2.2 Register `apiCall` in `KNOWN_ACTIONS` in `packages/compiler/src/validator.js`
     - Confirm the flattener and emitter pass the step through unchanged
     - _Requirements: 1.5, 1.6, 8.1_
 
@@ -36,7 +36,7 @@ Implementation is in JavaScript (and TypeScript for the panel and VS Code extens
     - Add example tests for the default GET method, template-literal URLs, empty or missing URL, dual body, and empty save keys
     - **Validates: Requirements 1.1–1.14, 4.3, 4.4**
 
-  - [ ] 2.4 Create `packages/compiler/src/printer.js` with `printApiCallStep`
+  - [x] 2.4 Create `packages/compiler/src/printer.js` with `printApiCallStep`
     - Print the fluent form, one chained method per present field, using `JSON.stringify` for literals
     - Return `{ ok: false, error }` when the input is not an `apiCall` step or lacks `method` or `url`
     - Add a `printStatusArg` helper for the exact, class, range and list status forms

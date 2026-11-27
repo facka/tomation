@@ -24,7 +24,8 @@ var KNOWN_ACTIONS = {
   saveText: true,
   saveAttribute: true,
   saveValue: true,
-  saveExpression: true
+  saveExpression: true,
+  apiCall: true
 };
 
 /**
