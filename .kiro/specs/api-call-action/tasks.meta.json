@@ -126,6 +126,37 @@
         "chatSessionId": "sess_388d95d6-47df-47f1-95bb-4e3945df10a7",
         "timestamp": 1796039988869
       }
+    ],
+    "7.1 Extend panel types and store in `packages/extension/panel-vue`": [
+      {
+        "executionId": "973cc8a4-4c1a-4347-8dc1-5b99771ba6da",
+        "chatSessionId": "sess_2007120e-7f54-428c-8b02-9570e0be1c4f",
+        "timestamp": 1796044678828
+      },
+      {
+        "executionId": "973cc8a4-4c1a-4347-8dc1-5b99771ba6da",
+        "chatSessionId": "sess_2007120e-7f54-428c-8b02-9570e0be1c4f",
+        "timestamp": 1796044882212
+      }
+    ],
+    "7.2 Add the `isApiCall` branch to `LogEntry.vue`": [
+      {
+        "executionId": "973cc8a4-4c1a-4347-8dc1-5b99771ba6da",
+        "chatSessionId": "sess_2007120e-7f54-428c-8b02-9570e0be1c4f",
+        "timestamp": 1796044886581
+      },
+      {
+        "executionId": "973cc8a4-4c1a-4347-8dc1-5b99771ba6da",
+        "chatSessionId": "sess_2007120e-7f54-428c-8b02-9570e0be1c4f",
+        "timestamp": 1796044913323
+      }
+    ],
+    "7. Panel rendering": [
+      {
+        "executionId": "973cc8a4-4c1a-4347-8dc1-5b99771ba6da",
+        "chatSessionId": "sess_2007120e-7f54-428c-8b02-9570e0be1c4f",
+        "timestamp": 1796044913518
+      }
     ]
   }
 }

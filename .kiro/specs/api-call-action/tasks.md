@@ -140,13 +140,13 @@ Implementation is in JavaScript (and TypeScript for the panel and VS Code extens
 - [ ] 6. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 7. Panel rendering
-  - [ ] 7.1 Extend panel types and store in `packages/extension/panel-vue`
+- [x] 7. Panel rendering
+  - [x] 7.1 Extend panel types and store in `packages/extension/panel-vue`
     - Add `apiCall` fields (`httpMethod`, `httpUrl`, `pageContext`, `statusCode`, `statusText`, `elapsedMs`, `headers`, `bodyPreview`, `bodyTruncated`, `contextKey`, `savedValue`) to `types/messages.ts` and `types/store.ts`
     - Copy them through `setStepPlan` and `setStepStatus` in `store/index.ts`, following the `matcher`/`expectation` pattern
     - _Requirements: 6.6, 6.7_
 
-  - [ ] 7.2 Add the `isApiCall` branch to `LogEntry.vue`
+  - [x] 7.2 Add the `isApiCall` branch to `LogEntry.vue`
     - Render `METHOD "url" → 200 OK` or `METHOD "url" → <error>`, reusing the `.ar-method`/`.ar-url` classes
     - Nest the row under its task and conditional parents using the existing task path and depth fields
     - _Requirements: 6.7, 6.8_

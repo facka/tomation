@@ -238,6 +238,27 @@ const assertRequestObserved = computed(() =>
   props.entry.matchCount != null ? String(props.entry.matchCount) : null,
 );
 
+// --- ApiCall metadata ---
+
+const isApiCall = computed(() => props.entry.action === 'apiCall');
+
+const apiCallMethod = computed(() =>
+  props.entry.httpMethod ? String(props.entry.httpMethod).toUpperCase() : null,
+);
+
+const apiCallUrl = computed(() =>
+  props.entry.httpUrl ? truncateUrl(props.entry.httpUrl) : null,
+);
+
+// Text after the arrow: "200 OK" on success, the error message on failure.
+// Null while the call is queued or in progress.
+const apiCallOutcome = computed(() => {
+  const e = props.entry;
+  if (e.status === 'fail') return e.error || (e.statusCode != null ? String(e.statusCode) : 'failed');
+  if (e.statusCode != null) return (e.statusCode + ' ' + (e.statusText || '')).trim();
+  return null;
+});
+
 const showRetrySkip = computed(() => {
   return props.awaitingAction && props.debugMode && props.entry.status === 'fail';
 });
@@ -450,6 +471,15 @@ onBeforeUnmount(() => {
       <span class="ar-outcome">{{ assertRequestOutcome }}</span>
       <span v-if="assertRequestObserved !== null" class="ar-observed">(observed {{ assertRequestObserved }})</span>
     </template>
+
+    <!-- ApiCall: 'Api Call GET "…/posts/1" → 200 OK' or 'Api Call GET "…" → <error>'.
+         Indentation under task/conditional parents comes from taskDepth via indentStyle. -->
+    <template v-else-if="isApiCall">
+      <span class="step-action">API Call</span>
+      <span v-if="apiCallMethod" class="ar-method">{{ apiCallMethod }}</span>
+      <span v-if="apiCallUrl" class="ar-url" :title="entry.httpUrl">"{{ apiCallUrl }}"</span>
+      <span v-if="apiCallOutcome" class="ar-outcome">→ {{ apiCallOutcome }}</span>
+    </template>
     <!-- Regular steps -->
     <template v-else>
       <span class="step-action">{{ actionLabel }}</span>
@@ -510,7 +540,7 @@ onBeforeUnmount(() => {
       <span v-if="entry.retryAttempt" class="attempt-badge" :class="attemptBadgeClass">
         Attempt {{ entry.retryAttempt }}
       </span>
-      <span v-if="entry.error" class="error-text">{{ entry.error }}</span>
+      <span v-if="entry.error && !isApiCall" class="error-text">{{ entry.error }}</span>
     </template>
 
     <template v-if="entry.status === 'skipped'">

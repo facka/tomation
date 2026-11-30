@@ -24,8 +24,8 @@ export type PanelMessage =
 // Messages sent FROM background TO panel
 export type BackgroundMessage =
   | { type: 'STEP_PLAN'; steps: StepPlanEntry[] }
-  | { type: 'STEP_STARTING'; stepIndex: number; action: string; target?: string; value?: string; url?: string; ms?: number; description?: string; name?: string; params?: Record<string, unknown>; taskDepth?: number; taskPath?: Array<{ name: string; label?: string; params?: Record<string, unknown>; isComponent?: boolean; componentName?: string }>; accessor?: TableCellAccessor }
-  | { type: 'LOG'; stepIndex: number; action: string; target?: string; value?: string; ok: boolean; error?: string; retryAttempt?: number; contextKey?: string; savedValue?: unknown; resolvedContext?: Array<{ key: string; value: unknown }>; condition?: StepCondition; taken?: boolean; taskDepth?: number; taskPath?: Array<{ name: string; label?: string; params?: Record<string, unknown>; isComponent?: boolean; componentName?: string }>; findTrace?: FindTrace; ms?: number; accessor?: TableCellAccessor; matcher?: RequestMatcher; expectation?: RequestExpectation; matchCount?: number }
+  | { type: 'STEP_STARTING'; stepIndex: number; action: string; target?: string; value?: string; url?: string; ms?: number; description?: string; name?: string; params?: Record<string, unknown>; taskDepth?: number; taskPath?: Array<{ name: string; label?: string; params?: Record<string, unknown>; isComponent?: boolean; componentName?: string }>; accessor?: TableCellAccessor; httpMethod?: string; httpUrl?: string; pageContext?: boolean; headers?: Record<string, string> }
+  | { type: 'LOG'; stepIndex: number; action: string; target?: string; value?: string; ok: boolean; error?: string; retryAttempt?: number; contextKey?: string; savedValue?: unknown; resolvedContext?: Array<{ key: string; value: unknown }>; condition?: StepCondition; taken?: boolean; taskDepth?: number; taskPath?: Array<{ name: string; label?: string; params?: Record<string, unknown>; isComponent?: boolean; componentName?: string }>; findTrace?: FindTrace; ms?: number; accessor?: TableCellAccessor; matcher?: RequestMatcher; expectation?: RequestExpectation; matchCount?: number; httpMethod?: string; httpUrl?: string; pageContext?: boolean; statusCode?: number; statusText?: string; elapsedMs?: number; headers?: Record<string, string>; bodyPreview?: string; bodyTruncated?: boolean }
   | { type: 'UPDATE_LOG_ENTRY'; stepIndex: number; ok: boolean; retryAttempt?: number; error?: string }
   | { type: 'STEP_FAILED_AWAITING_ACTION'; stepIndex: number; action: string; target?: string; value?: string; error?: string; retryAttempt?: number }
   | { type: 'RUN_COMPLETE'; total: number; passed: number; failed: number }
@@ -60,6 +60,9 @@ export interface StepPlanEntry {
   condition?: StepCondition;
   taken?: boolean;
   accessor?: TableCellAccessor;
+  // apiCall: method and unresolved URL template (Req 6.6)
+  httpMethod?: string;
+  httpUrl?: string;
 }
 // --- Content-script hover contract (panel → content script, via api.tabs.sendMessage) ---
 // These are a distinct content-script contract and are intentionally NOT part of

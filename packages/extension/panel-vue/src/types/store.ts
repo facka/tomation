@@ -114,6 +114,21 @@ export interface LogEntry {
   matcher?: RequestMatcher;
   expectation?: RequestExpectation;
   matchCount?: number;
+  // Present on apiCall steps. httpMethod/httpUrl are named distinctly from the
+  // free-form method/url fields used by other messages. On STEP_PLAN they carry
+  // the unresolved URL template; on LOG they carry the resolved, masked URL.
+  httpMethod?: string;
+  httpUrl?: string;
+  pageContext?: boolean;
+  statusCode?: number;
+  statusText?: string;
+  elapsedMs?: number;
+  headers?: Record<string, string>;
+  bodyPreview?: string;
+  bodyTruncated?: boolean;
+  // Set by apiCall (and save steps) when a value is stored in the context.
+  contextKey?: string;
+  savedValue?: unknown;
 }
 
 /**

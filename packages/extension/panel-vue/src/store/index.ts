@@ -311,6 +311,8 @@ function setStepPlan(steps: StepPlanEntry[]): void {
     taken: step.taken,
     ms: step.ms,
     accessor: step.accessor,
+    httpMethod: step.httpMethod,
+    httpUrl: step.httpUrl,
   }));
 }
 
@@ -344,6 +346,17 @@ function setStepStatus(stepIndex: number, status: StepStatus, meta?: Partial<Log
     if (meta.matcher !== undefined) entry.matcher = meta.matcher;
     if (meta.expectation !== undefined) entry.expectation = meta.expectation;
     if (meta.matchCount !== undefined) entry.matchCount = meta.matchCount;
+    if (meta.httpMethod !== undefined) entry.httpMethod = meta.httpMethod;
+    if (meta.httpUrl !== undefined) entry.httpUrl = meta.httpUrl;
+    if (meta.pageContext !== undefined) entry.pageContext = meta.pageContext;
+    if (meta.statusCode !== undefined) entry.statusCode = meta.statusCode;
+    if (meta.statusText !== undefined) entry.statusText = meta.statusText;
+    if (meta.elapsedMs !== undefined) entry.elapsedMs = meta.elapsedMs;
+    if (meta.headers !== undefined) entry.headers = meta.headers;
+    if (meta.bodyPreview !== undefined) entry.bodyPreview = meta.bodyPreview;
+    if (meta.bodyTruncated !== undefined) entry.bodyTruncated = meta.bodyTruncated;
+    if (meta.contextKey !== undefined) entry.contextKey = meta.contextKey;
+    if (meta.savedValue !== undefined) entry.savedValue = meta.savedValue;
   }
 }
 
