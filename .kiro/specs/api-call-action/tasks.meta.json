@@ -52,6 +52,25 @@
         "chatSessionId": "sess_6dbe78b3-53d6-47ad-bfc3-efeb1994c6cf",
         "timestamp": 1795788766835
       }
+    ],
+    "4.1 Add pure helpers to `packages/extension/src/networkCapture.js`": [
+      {
+        "executionId": "19c01a27-576d-496b-977b-e8a45d6cd45d",
+        "chatSessionId": "sess_7847d82a-a7bd-477a-9572-0fe0b5faea35",
+        "timestamp": 1795794256243
+      },
+      {
+        "executionId": "19c01a27-576d-496b-977b-e8a45d6cd45d",
+        "chatSessionId": "sess_7847d82a-a7bd-477a-9572-0fe0b5faea35",
+        "timestamp": 1795794313383
+      }
+    ],
+    "4. Shared pure helpers": [
+      {
+        "executionId": "19c01a27-576d-496b-977b-e8a45d6cd45d",
+        "chatSessionId": "sess_7847d82a-a7bd-477a-9572-0fe0b5faea35",
+        "timestamp": 1795794313506
+      }
     ]
   }
 }

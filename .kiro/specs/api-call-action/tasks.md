@@ -50,8 +50,8 @@ Implementation is in JavaScript (and TypeScript for the panel and VS Code extens
 - [ ] 3. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 4. Shared pure helpers
-  - [ ] 4.1 Add pure helpers to `packages/extension/src/networkCapture.js`
+- [x] 4. Shared pure helpers
+  - [x] 4.1 Add pure helpers to `packages/extension/src/networkCapture.js`
     - Extend the status-criterion matcher with the `list` kind and expose `evaluateApiCallStatus(status, expected)` (default 200 to 299 when `expected` is undefined)
     - Add `maskApiCallValue` and `maskApiCallBody` (case-insensitive header names, case-sensitive exact body field names at any depth, `***` Masked_Value, empty values omitted), plus a helper that replaces every occurrence of known secret values in an error string
     - Sensitive_Header defaults: `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie`, `X-API-Key`, `X-Auth-Token`, plus the step's `secretNames`
