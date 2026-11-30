@@ -71,6 +71,61 @@
         "chatSessionId": "sess_7847d82a-a7bd-477a-9572-0fe0b5faea35",
         "timestamp": 1795794313506
       }
+    ],
+    "5.3 Add the `apiCall` branch and `performPageFetch` to `packages/extension/src/runtime.js`": [
+      {
+        "executionId": "84123980-bf91-49e6-b621-1a961fd743b9",
+        "chatSessionId": "sess_388d95d6-47df-47f1-95bb-4e3945df10a7",
+        "timestamp": 1796039412777
+      },
+      {
+        "executionId": "84123980-bf91-49e6-b621-1a961fd743b9",
+        "chatSessionId": "sess_388d95d6-47df-47f1-95bb-4e3945df10a7",
+        "timestamp": 1796039456779
+      }
+    ],
+    "5.1 Implement `resolveApiCallStep` in `packages/extension/src/background.js`": [
+      {
+        "executionId": "84123980-bf91-49e6-b621-1a961fd743b9",
+        "chatSessionId": "sess_388d95d6-47df-47f1-95bb-4e3945df10a7",
+        "timestamp": 1796039460957
+      },
+      {
+        "executionId": "84123980-bf91-49e6-b621-1a961fd743b9",
+        "chatSessionId": "sess_388d95d6-47df-47f1-95bb-4e3945df10a7",
+        "timestamp": 1796039506941
+      }
+    ],
+    "5.4 Implement request sending, outcome evaluation and result saving in `background.js`": [
+      {
+        "executionId": "84123980-bf91-49e6-b621-1a961fd743b9",
+        "chatSessionId": "sess_388d95d6-47df-47f1-95bb-4e3945df10a7",
+        "timestamp": 1796039702691
+      },
+      {
+        "executionId": "84123980-bf91-49e6-b621-1a961fd743b9",
+        "chatSessionId": "sess_388d95d6-47df-47f1-95bb-4e3945df10a7",
+        "timestamp": 1796039808819
+      }
+    ],
+    "5.5 Wire `handleApiCallStep` into `runStepLoop` and build the messages in `background.js`": [
+      {
+        "executionId": "84123980-bf91-49e6-b621-1a961fd743b9",
+        "chatSessionId": "sess_388d95d6-47df-47f1-95bb-4e3945df10a7",
+        "timestamp": 1796039808650
+      },
+      {
+        "executionId": "84123980-bf91-49e6-b621-1a961fd743b9",
+        "chatSessionId": "sess_388d95d6-47df-47f1-95bb-4e3945df10a7",
+        "timestamp": 1796039988753
+      }
+    ],
+    "5. Background worker and content script": [
+      {
+        "executionId": "84123980-bf91-49e6-b621-1a961fd743b9",
+        "chatSessionId": "sess_388d95d6-47df-47f1-95bb-4e3945df10a7",
+        "timestamp": 1796039988869
+      }
     ]
   }
 }

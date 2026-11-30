@@ -69,8 +69,8 @@ Implementation is in JavaScript (and TypeScript for the panel and VS Code extens
     - **Property 31: Empty or absent sensitive values are omitted, not masked**
     - **Validates: Requirements 4.1, 4.2, 6.9, 7.1, 7.4, 7.5, 7.6, 7.8, 7.11**
 
-- [ ] 5. Background worker and content script
-  - [ ] 5.1 Implement `resolveApiCallStep` in `packages/extension/src/background.js`
+- [x] 5. Background worker and content script
+  - [x] 5.1 Implement `resolveApiCallStep` in `packages/extension/src/background.js`
     - Resolve the URL, each header value and every string leaf of `jsonBody`/`rawBody` recursively; leave non-string leaves and object keys unchanged
     - Fail before sending with `Context key "<key>" has not been saved yet`, or a message containing the unknown data path or parameter name
     - Reuse `resolveValue` with signals for the unknown data path and unknown parameter
@@ -85,13 +85,13 @@ Implementation is in JavaScript (and TypeScript for the panel and VS Code extens
     - **Property 34: The worker rejects any method outside the five accepted values, echoing the received value**
     - **Validates: Requirements 3.1–3.7, 8.4, 8.5**
 
-  - [ ] 5.3 Add the `apiCall` branch and `performPageFetch` to `packages/extension/src/runtime.js`
+  - [x] 5.3 Add the `apiCall` branch and `performPageFetch` to `packages/extension/src/runtime.js`
     - Handle `EXECUTE_STEP` with action `apiCall` in the no-element branch (do not add it to `ACTIONS_NEEDING_ELEMENT`)
     - Fetch in the page, apply the Content-Type rule for `jsonBody`, honor the timeout and an abort instruction, and reply with `STEP_RESULT { ok, status, statusText, responseBody, error }`
     - Report CORS or blocked-request failures as a network failure whose message mentions CORS or a blocked request
     - _Requirements: 2.2, 2.4, 2.5, 2.7, 2.12, 2.14_
 
-  - [ ] 5.4 Implement request sending, outcome evaluation and result saving in `background.js`
+  - [x] 5.4 Implement request sending, outcome evaluation and result saving in `background.js`
     - `sendApiCallFromBackground`: `fetch` with `credentials: 'include'`, `AbortController` bound to the timeout (default 30000) and to stop requests; the `jsonBody` Content-Type rule; redirects left to native fetch
     - `dispatchApiCallToPage`: send the resolved step through `sendMessageToLockedTab`; fail with "page context is unavailable" when unreachable
     - Evaluate outcome: status match (default and explicit), network-failure message, timeout message with duration, mismatch message with received code, status text and expected description, response retained
@@ -99,7 +99,7 @@ Implementation is in JavaScript (and TypeScript for the panel and VS Code extens
     - Store real values in the Context_Store even when the key equals a Secret_Name
     - _Requirements: 2.1, 2.2, 2.4, 2.5, 2.11, 2.12, 2.13, 2.14, 4.1, 4.2, 4.5, 4.6, 4.7, 4.8, 4.9, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9, 5.10, 7.9, 7.10_
 
-  - [ ] 5.5 Wire `handleApiCallStep` into `runStepLoop` and build the messages in `background.js`
+  - [x] 5.5 Wire `handleApiCallStep` into `runStepLoop` and build the messages in `background.js`
     - Add the `apiCall` branch with the other non-DOM actions: apply the speed delay, emit exactly one masked `STEP_STARTING` (index, action, method, resolved URL, Execution_Context), then resolve, send or dispatch, evaluate, save and log
     - Honor pause (do not send while paused; send within 1000 ms of continue) and stop (abort in flight, or never send while paused, finish with status stopped); for the Page_Context, tell the Content_Script to abort
     - Emit exactly one `LOG` per step with action, method, resolved URL, context, masked headers, outcome, status code and text (empty string if none), whole-ms elapsed time, error (at most 500 chars, masked, no status on network failure or timeout), saved key and value, and truncated body with its flag

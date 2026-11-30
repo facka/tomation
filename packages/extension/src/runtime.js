@@ -2098,7 +2098,109 @@ function deriveKeyCode(key) {
 
 var ACTIONS_NEEDING_ELEMENT = ['click', 'type', 'typePassword', 'select', 'assertExists', 'assertHasText', 'waitFor', 'upload', 'saveText', 'saveAttribute', 'saveValue'];
 
+// ---------------------------------------------------------------------------
+// apiCall: perform one HTTP request from the page context
+// ---------------------------------------------------------------------------
+
+var DEFAULT_API_CALL_TIMEOUT_MS = 30000;
+// In-flight apiCall requests keyed by stepIndex, so an abort instruction from the
+// background worker can cancel them.
+var apiCallControllers = {};
+
+/**
+ * Perform the request inside the page (page origin, cookies, CORS rules apply).
+ * Content-Type rule: when `jsonBody` is declared and no Content-Type header
+ * (case-insensitive) is present, the body is JSON-serialized and
+ * `Content-Type: application/json` is sent. Otherwise headers/body are sent as given.
+ *
+ * @param {object} message - resolved EXECUTE_STEP message (method, url, headers,
+ *   jsonBody | rawBody | body, timeoutMs, stepIndex)
+ * @returns {Promise<{ok: boolean, status?: number, statusText?: string, responseBody?: string, error?: string}>}
+ */
+function performPageFetch(message) {
+  var timeoutMs = (typeof message.timeoutMs === 'number' && message.timeoutMs > 0)
+    ? message.timeoutMs
+    : DEFAULT_API_CALL_TIMEOUT_MS;
+
+  var headers = {};
+  var hasContentType = false;
+  if (message.headers) {
+    Object.keys(message.headers).forEach(function (name) {
+      headers[name] = message.headers[name];
+      if (name.toLowerCase() === 'content-type') hasContentType = true;
+    });
+  }
+
+  var body;
+  if (message.jsonBody !== undefined) {
+    body = JSON.stringify(message.jsonBody);
+    if (!hasContentType) headers['Content-Type'] = 'application/json';
+  } else if (message.rawBody !== undefined) {
+    body = message.rawBody;
+  } else if (message.body !== undefined) {
+    body = message.body;
+  }
+
+  var controller = new AbortController();
+  var timedOut = false;
+  var abortedByRequest = false;
+  var key = message.stepIndex;
+  apiCallControllers[key] = {
+    abort: function () { abortedByRequest = true; controller.abort(); }
+  };
+  var timer = setTimeout(function () {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+
+  function cleanup() {
+    clearTimeout(timer);
+    delete apiCallControllers[key];
+  }
+
+  var init = {
+    method: message.method || 'GET',
+    headers: headers,
+    credentials: 'include',
+    signal: controller.signal
+  };
+  if (body !== undefined) init.body = body;
+
+  return fetch(message.url, init).then(function (response) {
+    return response.text().then(function (text) {
+      cleanup();
+      return {
+        ok: true,
+        status: response.status,
+        statusText: response.statusText || '',
+        responseBody: text
+      };
+    });
+  }).catch(function (err) {
+    cleanup();
+    if (timedOut) {
+      return { ok: false, error: 'Request timed out after ' + timeoutMs + ' ms' };
+    }
+    if (abortedByRequest) {
+      return { ok: false, error: 'Request aborted' };
+    }
+    // fetch() rejects with a TypeError for network failures, including requests
+    // blocked by CORS, mixed-content or CSP rules; the browser does not say which.
+    var detail = (err && err.message) ? err.message : String(err);
+    return {
+      ok: false,
+      error: 'Network error: ' + detail + ' (the request may have been blocked by CORS or the browser)'
+    };
+  });
+}
+
 api.runtime.onMessage.addListener(function (message, sender, sendResponse) {
+  if (message.type === 'API_CALL_ABORT') {
+    var pending = apiCallControllers[message.stepIndex];
+    if (pending) pending.abort();
+    sendResponse({ ok: true, aborted: !!pending });
+    return;
+  }
   if (message.type === 'HOVER_HIGHLIGHT') {
     sendResponse(handleHoverHighlight(message.key, message.accessor));
     return;
@@ -2126,6 +2228,22 @@ api.runtime.onMessage.addListener(function (message, sender, sendResponse) {
   if (action === 'navigate' || action === 'wait' || action === 'task' || action === 'manual') {
     sendResponse({ type: 'STEP_RESULT', stepIndex: stepIndex, ok: true });
     return;
+  }
+
+  // apiCall: no DOM element; performs the request in the page.
+  if (action === 'apiCall') {
+    performPageFetch(message).then(function (result) {
+      sendResponse({
+        type: 'STEP_RESULT',
+        stepIndex: stepIndex,
+        ok: result.ok,
+        status: result.status,
+        statusText: result.statusText,
+        responseBody: result.responseBody,
+        error: result.error
+      });
+    });
+    return true;
   }
 
   // assertNotExists: pass if the element is NOT present. The element may still
