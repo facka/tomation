@@ -96,6 +96,14 @@ const CODE_PATTERNS: Array<{ code: string; test: RegExp }> = [
   { code: 'unknown-type-annotation', test: /unknown type annotation/i },
   { code: 'no-data-templates', test: /exports no Data templates/i },
   { code: 'namespace-collision', test: /namespace collision/i },
+  // ApiCall compiler messages (parser.js `extractApiCallStep`). The compiler
+  // reports these as parse warnings, so they surface with Warning severity and
+  // the compiler's own message text (Req 9.2–9.6). Valid steps emit nothing.
+  { code: 'apicall-invalid-method', test: /^ApiCall has invalid method/ },
+  { code: 'apicall-missing-url', test: /^ApiCall requires a non-empty URL/ },
+  { code: 'apicall-get-body', test: /^ApiCall GET requests do not accept a body/ },
+  { code: 'apicall-invalid-timeout', test: /^ApiCall has invalid timeout/ },
+  { code: 'apicall-invalid-status', test: /^ApiCall has invalid \.status\(/ },
   { code: 'duplicate-key', test: /duplicate/i },
 ];
 

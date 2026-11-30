@@ -155,8 +155,8 @@ Implementation is in JavaScript (and TypeScript for the panel and VS Code extens
     - Store copies the new fields; `LogEntry` renders the success and error forms and the correct nesting depth
     - _Requirements: 6.6, 6.7, 6.8_
 
-- [ ] 8. VS Code diagnostics
-  - [ ] 8.1 Add `ApiCall` diagnostics in `packages/vscode-extension/src/server`
+- [x] 8. VS Code diagnostics
+  - [x] 8.1 Add `ApiCall` diagnostics in `packages/vscode-extension/src/server`
     - Report, with the same severity and meaning as the compiler errors: invalid method, missing or empty URL, body on GET, invalid timeout, invalid `.status(...)`
     - Report nothing for valid steps
     - _Requirements: 9.2, 9.3, 9.4, 9.5, 9.6_
