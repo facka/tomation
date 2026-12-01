@@ -14,8 +14,8 @@ Implementation is in JavaScript (and TypeScript for the panel and VS Code extens
     - Add `{ action: "assertThat"; actual: string; expected: string }` member to the `Step` discriminated union in `index.d.ts`
     - _Requirements: 6.1, 6.2, 6.3, 6.4_
 
-- [ ] 2. Compiler: parser, validator, and printer addition
-  - [ ] 2.1 Implement `extractAssertThatStep` in `packages/compiler/src/parser.js`
+- [x] 2. Compiler: parser, validator, and printer addition
+  - [x] 2.1 Implement `extractAssertThatStep` in `packages/compiler/src/parser.js`
     - Walk the two-call chain `AssertThat(actual).isEqual(expected)`: outer `CallExpression` with `.isEqual` property, inner `CallExpression` with `Identifier` callee `AssertThat`
     - Return `undefined` when the expression is not an `AssertThat` chain; return `null` (compile error recorded) when the chain is recognized but invalid
     - Call it from `extractStep` in the same position as `extractApiCallStep`
@@ -24,7 +24,7 @@ Implementation is in JavaScript (and TypeScript for the panel and VS Code extens
     - Confirm the step compiles identically inside tasks, conditional blocks, and automations
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6_
 
-  - [ ] 2.2 Register `assertThat` in `KNOWN_ACTIONS` in `packages/compiler/src/validator.js`
+  - [x] 2.2 Register `assertThat` in `KNOWN_ACTIONS` in `packages/compiler/src/validator.js`
     - Add `assertThat: true` to the `KNOWN_ACTIONS` map
     - Confirm the flattener and emitter pass the step through unchanged
     - _Requirements: 1.2, 5.1_
@@ -37,7 +37,7 @@ Implementation is in JavaScript (and TypeScript for the panel and VS Code extens
     - Add example tests for empty `actual`, empty `expected`, and both empty
     - **Validates: Requirements 1.1–1.6**
 
-  - [ ] 2.4 Add `printAssertThatStep` to `packages/compiler/src/printer.js`
+  - [x] 2.4 Add `printAssertThatStep` to `packages/compiler/src/printer.js`
     - Output `AssertThat(actual).isEqual(expected)` using `JSON.stringify` for each string argument
     - Return `{ ok: false, error }` when the input lacks `action: 'assertThat'`, or has a missing/empty `actual` or `expected`
     - Export `printAssertThatStep` alongside the existing `printApiCallStep`

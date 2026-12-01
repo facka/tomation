@@ -19,6 +19,49 @@
         "chatSessionId": "sess_779ad949-3502-40c5-b587-48d2132db00b",
         "timestamp": 1796129799791
       }
+    ],
+    "2.1 Implement `extractAssertThatStep` in `packages/compiler/src/parser.js`": [
+      {
+        "executionId": "eca110dc-949b-4150-b76c-2801bfee6cb5",
+        "chatSessionId": "sess_9925e64f-08e1-4486-8460-faba8f2a4d1e",
+        "timestamp": 1796130092764
+      },
+      {
+        "executionId": "eca110dc-949b-4150-b76c-2801bfee6cb5",
+        "chatSessionId": "sess_9925e64f-08e1-4486-8460-faba8f2a4d1e",
+        "timestamp": 1796130169096
+      }
+    ],
+    "2.2 Register `assertThat` in `KNOWN_ACTIONS` in `packages/compiler/src/validator.js`": [
+      {
+        "executionId": "eca110dc-949b-4150-b76c-2801bfee6cb5",
+        "chatSessionId": "sess_9925e64f-08e1-4486-8460-faba8f2a4d1e",
+        "timestamp": 1796130096088
+      },
+      {
+        "executionId": "eca110dc-949b-4150-b76c-2801bfee6cb5",
+        "chatSessionId": "sess_9925e64f-08e1-4486-8460-faba8f2a4d1e",
+        "timestamp": 1796130173541
+      }
+    ],
+    "2.4 Add `printAssertThatStep` to `packages/compiler/src/printer.js`": [
+      {
+        "executionId": "eca110dc-949b-4150-b76c-2801bfee6cb5",
+        "chatSessionId": "sess_9925e64f-08e1-4486-8460-faba8f2a4d1e",
+        "timestamp": 1796130099144
+      },
+      {
+        "executionId": "eca110dc-949b-4150-b76c-2801bfee6cb5",
+        "chatSessionId": "sess_9925e64f-08e1-4486-8460-faba8f2a4d1e",
+        "timestamp": 1796130176340
+      }
+    ],
+    "2. Compiler: parser, validator, and printer addition": [
+      {
+        "executionId": "eca110dc-949b-4150-b76c-2801bfee6cb5",
+        "chatSessionId": "sess_9925e64f-08e1-4486-8460-faba8f2a4d1e",
+        "timestamp": 1796130176565
+      }
     ]
   }
 }

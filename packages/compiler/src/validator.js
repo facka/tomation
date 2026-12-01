@@ -25,7 +25,8 @@ var KNOWN_ACTIONS = {
   saveAttribute: true,
   saveValue: true,
   saveExpression: true,
-  apiCall: true
+  apiCall: true,
+  assertThat: true
 };
 
 /**

@@ -2471,6 +2471,87 @@ function parseStatusCriterion(node) {
 }
 
 /**
+ * Reconstruct an `assertThat` step descriptor from an AssertThat(actual).isEqual(expected)
+ * call chain in the AST.
+ *
+ * Returns the step { action: 'assertThat', actual, expected } on success.
+ * Returns undefined when exprNode is not an AssertThat chain (falls through to other patterns).
+ * Returns null when the chain is recognized but invalid (compile error recorded via warnings).
+ *
+ * @param {object} exprNode - expression AST node
+ * @param {string} filePath - current file path for warnings
+ * @param {Array} warnings - mutable warnings array
+ * @param {object} constBindings - const bindings (unused, present for consistency)
+ * @returns {object|null|undefined}
+ */
+function extractAssertThatStep(exprNode, filePath, warnings, constBindings) {
+  if (!exprNode || exprNode.type !== 'CallExpression') return undefined;
+  if (!warnings) warnings = [];
+
+  const line = lineOf(exprNode);
+  const fail = (message) => {
+    warnings.push({ message: `${message} at ${filePath}:${line}`, filePath, line });
+    return null;
+  };
+
+  // Check for the missing-.isEqual case: AssertThat(actual) with no chained method.
+  // Shape: CallExpression { callee: Identifier { name: 'AssertThat' } }
+  if (
+    exprNode.callee &&
+    exprNode.callee.type === 'Identifier' &&
+    exprNode.callee.name === 'AssertThat'
+  ) {
+    return fail('AssertThat requires .isEqual(expected)');
+  }
+
+  // Check for the full chain: AssertThat(actual).isEqual(expected)
+  // Shape: CallExpression {
+  //   callee: MemberExpression { property: Identifier { name: 'isEqual' }, object: innerCall }
+  //   arguments[0]: <expected>
+  // }
+  if (
+    exprNode.callee &&
+    exprNode.callee.type === 'MemberExpression' &&
+    exprNode.callee.property &&
+    exprNode.callee.property.type === 'Identifier' &&
+    exprNode.callee.property.name === 'isEqual'
+  ) {
+    const innerCall = exprNode.callee.object;
+    if (
+      innerCall &&
+      innerCall.type === 'CallExpression' &&
+      innerCall.callee &&
+      innerCall.callee.type === 'Identifier' &&
+      innerCall.callee.name === 'AssertThat'
+    ) {
+      // Extract actual
+      const actualNode = innerCall.arguments && innerCall.arguments[0];
+      const actual = actualNode ? extractString(actualNode) : null;
+      if (actual === null) {
+        return fail('AssertThat actual must be a string');
+      }
+      if (actual === '') {
+        return fail('AssertThat actual must not be empty');
+      }
+
+      // Extract expected
+      const expectedNode = exprNode.arguments && exprNode.arguments[0];
+      const expected = expectedNode ? extractString(expectedNode) : null;
+      if (expected === null) {
+        return fail('AssertThat expected must be a string');
+      }
+      if (expected === '') {
+        return fail('AssertThat expected must not be empty');
+      }
+
+      return { action: 'assertThat', actual, expected };
+    }
+  }
+
+  return undefined;
+}
+
+/**
  * Reconstruct an `apiCall` step descriptor from an ApiCall(...) fluent call chain.
  * Mirrors the DSL builder in packages/dsl/index.js.
  *
@@ -2801,6 +2882,13 @@ function extractStep(exprNode, filePath, declaredTaskNames, warnings, constBindi
   {
     const apiCallStep = extractApiCallStep(exprNode, filePath, warnings, constBindings);
     if (apiCallStep !== undefined) return apiCallStep;
+  }
+
+  // Pattern: AssertThat(actual).isEqual(expected)
+  // undefined → not an AssertThat chain; null → recognized but invalid (error recorded, no step emitted).
+  {
+    const assertThatStep = extractAssertThatStep(exprNode, filePath, warnings, constBindings);
+    if (assertThatStep !== undefined) return assertThatStep;
   }
 
   // Pattern: SaveText(el).as(key) / SaveAttribute(el, attr).as(key) / SaveValue(el).as(key) / Save(expr).as(key)

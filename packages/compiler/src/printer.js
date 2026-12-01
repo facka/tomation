@@ -83,4 +83,28 @@ function printApiCallStep(step) {
   return { ok: true, source: parts.join('\n  ') };
 }
 
-module.exports = { printApiCallStep, printStatusArg };
+/**
+ * printAssertThatStep(step)
+ *
+ * Prints a compiled `assertThat` step as DSL source in the fluent form
+ * AssertThat(actual).isEqual(expected).
+ *
+ * Returns { ok: true, source } on success.
+ * Returns { ok: false, error } when the input is not an assertThat step or
+ * lacks actual or expected.
+ *
+ * Validates: Requirements 5.2, 5.3
+ */
+function printAssertThatStep(step) {
+  if (!step || typeof step !== 'object' || step.action !== 'assertThat' ||
+      typeof step.actual !== 'string' || step.actual === '' ||
+      typeof step.expected !== 'string' || step.expected === '') {
+    return { ok: false, error: 'printAssertThatStep: input must be a compiled assertThat step with non-empty actual and expected' };
+  }
+  return {
+    ok: true,
+    source: 'AssertThat(' + JSON.stringify(step.actual) + ').isEqual(' + JSON.stringify(step.expected) + ')'
+  };
+}
+
+module.exports = { printApiCallStep, printAssertThatStep, printStatusArg };
