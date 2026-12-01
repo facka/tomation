@@ -1422,7 +1422,7 @@ export default {
         <kbd class="hidden rounded border border-slate-700 px-1.5 py-0.5 font-mono text-xs text-slate-400 sm:inline">ESC</kbd>
       </div>
       <div id="docs-search-status" class="px-4 pt-3 text-xs text-slate-500" aria-live="polite">Type to search across all documentation sections.</div>
-      <div id="docs-search-results" class="code-scroll max-h-[60vh] overflow-y-auto px-3 pb-3" role="listbox" aria-label="Search results"></div>
+      <div id="docs-search-results" class="code-scroll max-h-[60vh] overflow-y-auto px-3 pb-3" aria-label="Search results"></div>
     </div>
   </div>
 
@@ -1440,6 +1440,7 @@ export default {
       var shortcut = document.getElementById('docs-search-shortcut');
       var main = document.querySelector('main');
       if (!modal || !input || !trigger || !results || !status || !main) return;
+      var inertSiblings = [];
 
       if (shortcut) shortcut.textContent = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
 
@@ -1534,12 +1535,14 @@ export default {
           heading.className = 'sticky top-0 rounded bg-slate-900/95 px-2 py-2 text-xs font-semibold uppercase tracking-wide text-emerald-300';
           heading.textContent = group.title;
           section.appendChild(heading);
+          var list = document.createElement('ul');
+          list.className = 'mt-1';
 
           group.items.sort(function(a, b) { return b.score - a.score; }).slice(0, 8).forEach(function(match) {
+            var item = document.createElement('li');
             var button = document.createElement('button');
             button.type = 'button';
             button.className = 'block w-full rounded-lg px-3 py-2 text-left text-sm text-slate-300 transition hover:bg-slate-800 focus:bg-slate-800 focus:outline-none';
-            button.setAttribute('role', 'option');
             button.addEventListener('click', function() {
               closeSearch();
               if (match.entry.sectionId) {
@@ -1551,13 +1554,21 @@ export default {
             var snippet = match.entry.text;
             if (snippet.length > 200) snippet = snippet.slice(0, 197).trimEnd() + '…';
             appendHighlightedText(button, snippet, terms);
-            section.appendChild(button);
+            item.appendChild(button);
+            list.appendChild(item);
           });
+          section.appendChild(list);
           results.appendChild(section);
         });
       }
 
       function openSearch() {
+        inertSiblings = [];
+        Array.prototype.forEach.call(document.body.children, function(child) {
+          if (child === modal) return;
+          inertSiblings.push({ element: child, wasInert: child.inert });
+          child.inert = true;
+        });
         modal.classList.remove('hidden');
         modal.classList.add('flex');
         document.body.classList.add('docs-search-open');
@@ -1570,7 +1581,31 @@ export default {
         modal.classList.add('hidden');
         modal.classList.remove('flex');
         document.body.classList.remove('docs-search-open');
+        inertSiblings.forEach(function(item) { item.element.inert = item.wasInert; });
+        inertSiblings = [];
         trigger.focus();
+      }
+
+      function trapFocus(event) {
+        var focusable = modal.querySelectorAll('input:not([disabled]), button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])');
+        var items = Array.prototype.filter.call(focusable, function(element) {
+          return element.getClientRects().length > 0;
+        });
+        if (!items.length) {
+          event.preventDefault();
+          modal.focus();
+          return;
+        }
+
+        var first = items[0];
+        var last = items[items.length - 1];
+        if (event.shiftKey && (document.activeElement === first || !modal.contains(document.activeElement))) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && (document.activeElement === last || !modal.contains(document.activeElement))) {
+          event.preventDefault();
+          first.focus();
+        }
       }
 
       trigger.addEventListener('click', openSearch);
@@ -1580,6 +1615,10 @@ export default {
       });
 
       document.addEventListener('keydown', function(event) {
+        if (!modal.classList.contains('hidden') && event.key === 'Tab') {
+          trapFocus(event);
+          return;
+        }
         if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
           event.preventDefault();
           if (modal.classList.contains('hidden')) openSearch();
