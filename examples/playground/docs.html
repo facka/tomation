@@ -84,7 +84,7 @@
     [id="get-started"], [id="cli"], [id="configuration"],
     [id="element-locators"], [id="where-matchers"], [id="user-functions"],
     [id="save-to-context"], [id="date-helpers"], [id="keyboard-actions"],
-    [id="assertions"], [id="network-assertions"], [id="test-data"], [id="enums-and-consts"], [id="conditionals"], [id="network-log"], [id="tests"], [id="automations"], [id="pom-files"], [id="components"] {
+    [id="assertions"], [id="network-assertions"], [id="api-calls"], [id="test-data"], [id="enums-and-consts"], [id="conditionals"], [id="network-log"], [id="tests"], [id="automations"], [id="pom-files"], [id="components"] {
       scroll-margin-top: 70px;
     }
 
@@ -92,7 +92,7 @@
       [id="get-started"], [id="cli"], [id="configuration"],
       [id="element-locators"], [id="where-matchers"], [id="user-functions"],
       [id="save-to-context"], [id="date-helpers"], [id="keyboard-actions"],
-      [id="assertions"], [id="network-assertions"], [id="test-data"], [id="enums-and-consts"], [id="conditionals"], [id="network-log"], [id="tests"], [id="automations"], [id="pom-files"], [id="components"] {
+      [id="assertions"], [id="network-assertions"], [id="api-calls"], [id="test-data"], [id="enums-and-consts"], [id="conditionals"], [id="network-log"], [id="tests"], [id="automations"], [id="pom-files"], [id="components"] {
         scroll-margin-top: 110px;
       }
     }
@@ -258,6 +258,11 @@
           <li>
             <a href="#network-assertions" class="sidebar-link block rounded-md py-1.5 pl-7 pr-3 text-sm text-slate-400 hover:text-emerald-300 hover:bg-slate-800/50 transition">
               Network Request Assertions
+            </a>
+          </li>
+          <li>
+            <a href="#api-calls" class="sidebar-link block rounded-md py-1.5 pl-7 pr-3 text-sm text-slate-400 hover:text-emerald-300 hover:bg-slate-800/50 transition">
+              API Calls
             </a>
           </li>
         </ul>
@@ -667,6 +672,52 @@ if (ctx.status === 'Pending') {
   Click(approveButton)
 }</code></pre></div>
 
+    <h4 class="text-lg font-medium text-white mt-6 mb-2">AssertThat — String Equality Assertion</h4>
+    <p class="text-slate-300 text-sm leading-relaxed mb-4">
+      <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">AssertThat(actual).isEqual(expected)</code> asserts that a resolved string value equals an expected string. Both <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">actual</code> and <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">expected</code> may be plain string literals or strings containing <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">{{ctx.*}}</code>, <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">{{data.*}}</code>, or task parameter tokens. This is the natural companion to <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">ApiCall.save(...)</code> and <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">.saveStatus(...)</code> for verifying values saved to context.
+    </p>
+    <div class="rounded-xl border border-slate-700 bg-slate-950 mb-4"><pre class="code-scroll overflow-x-auto p-3"><code class="language-typescript">import { Test, ApiCall, AssertThat } from '@tomationjs/dsl'
+
+// Verify a saved API response code
+Test('API returns correct status code', () => {
+  ApiCall('https://api.example.com/users/123')
+    .method('GET')
+    .status(200)
+    .saveStatus('responseCode')
+
+  // Assert the saved status code equals '200'
+  AssertThat('{{ctx.responseCode}}').isEqual('200')
+})
+
+// Compare saved value against expected value with tokens
+Test('Saved context value matches expected value', () => {
+  ApiCall('https://api.example.com/data')
+    .jsonBody({ id: 42 })
+    .save('userId', 'data.id')
+
+  // Compare saved value against expected value
+  AssertThat('{{ctx.userId}}').isEqual('42')
+})</code></pre></div>
+
+    <p class="text-slate-300 text-sm leading-relaxed mb-4">
+      <strong class="text-white">Arguments:</strong> Both <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">actual</code> and <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">expected</code> may be:
+    </p>
+    <ul class="list-disc list-inside text-slate-300 text-sm leading-relaxed mb-4 space-y-1">
+      <li>Plain string literals: <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">AssertThat('hello').isEqual('hello')</code></li>
+      <li><code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">{{ctx.key}}</code> tokens — resolved from context values saved earlier</li>
+      <li><code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">{{data.path}}</code> tokens — resolved from data templates</li>
+      <li>Task or automation parameter tokens — e.g., <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">{{paramName}}</code></li>
+      <li>Both must be non-empty strings</li>
+    </ul>
+
+    <p class="text-slate-300 text-sm leading-relaxed mb-4">
+      <strong class="text-white">Token resolution:</strong> At runtime, all tokens in both <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">actual</code> and <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">expected</code> are resolved to their string values. The comparison is exact and case-sensitive — no trimming or coercion.
+    </p>
+
+    <p class="text-slate-300 text-sm leading-relaxed mb-4">
+      <strong class="text-white">Failure handling:</strong> The step fails if a token cannot be resolved (missing context key, data path, or parameter) or if the resolved strings do not match. The error message contains both the resolved actual and expected values for debugging.
+    </p>
+
     <h4 id="date-helpers" class="text-lg font-medium text-white mt-6 mb-2">Date Helpers <a href="#date-helpers" class="heading-anchor">#</a></h4>
     <p class="text-slate-300 text-sm leading-relaxed mb-4">
       Date helpers generate formatted date strings relative to the current date. They are useful for filling date inputs with dynamic values that stay correct over time. All helpers accept an optional format string (default: <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">YYYY-MM-DD</code>).
@@ -1059,6 +1110,45 @@ AssertNotExists(Login.errorMessage)
 // Verify text content
 AssertHasText(Login.message, 'Login successful')</code></pre></div>
 
+    <h4 class="text-lg font-medium text-white mt-6 mb-2">AssertThat — String Equality Assertion</h4>
+    <p class="text-slate-300 text-sm leading-relaxed mb-4">
+      <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">AssertThat(actual).isEqual(expected)</code> asserts that a resolved string value equals an expected string. Both <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">actual</code> and <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">expected</code> may be plain string literals or strings containing <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">{{ctx.*}}</code>, <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">{{data.*}}</code>, or task parameter tokens. This is the natural companion to <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">ApiCall.save(...)</code> and <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">.saveStatus(...)</code> for verifying values saved to context.
+    </p>
+
+    <div class="rounded-xl border border-slate-700 bg-slate-950 mb-4"><pre class="code-scroll overflow-x-auto p-3"><code class="language-typescript">import { Test, ApiCall, AssertThat } from '@tomationjs/dsl'
+
+// Verify a saved status code
+ApiCall('https://api.example.com/users/123')
+  .method('GET')
+  .status(200)
+  .saveStatus('responseCode')
+
+AssertThat('{{ctx.responseCode}}').isEqual('200')
+
+// Verify a saved response value
+ApiCall('https://api.example.com/data')
+  .jsonBody({ id: 42 })
+  .save('userId', 'data.id')
+
+AssertThat('{{ctx.userId}}').isEqual('42')
+
+// Compare against a plain string or dynamic expected value
+AssertThat('static-value').isEqual('static-value')
+AssertThat('{{ctx.savedValue}}').isEqual('{{data.expectedValue}}')</code></pre></div>
+
+    <p class="text-slate-300 text-sm leading-relaxed mb-4">
+      <strong class="text-slate-200">Token resolution</strong> — Both <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">actual</code> and <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">expected</code> are resolved at runtime:
+    </p>
+    <ul class="list-disc list-inside text-slate-300 text-sm leading-relaxed mb-4 ml-2">
+      <li><code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">{{ctx.key}}</code> → value saved earlier in the test run</li>
+      <li><code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">{{data.path.to.value}}</code> → value from a data template</li>
+      <li><code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">{{paramName}}</code> → task or automation parameter value</li>
+    </ul>
+
+    <p class="text-slate-300 text-sm leading-relaxed mb-4">
+      <strong class="text-slate-200">Failure behavior</strong> — The step fails if a token cannot be resolved (missing context key, data path, or parameter) or if the resolved strings do not match exactly (case-sensitive, no trimming). The error message contains both the resolved actual and resolved expected values for debugging.
+    </p>
+
     <h3 id="network-assertions" class="text-xl font-semibold text-white mt-12 mb-3">Network Request Assertions <a href="#network-assertions" class="heading-anchor">#</a></h3>
     <p class="text-slate-300 text-sm leading-relaxed mb-4">
       <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">AssertRequest(url?)</code> verifies that the page made (or did not make) an XHR/fetch network request matching a set of criteria. During a run, Tomation captures the requests the page fires and evaluates the assertion against that captured set — no network mocking or interception is involved. Chain refinement methods to narrow what counts as a match, then finish with an expectation.
@@ -1115,6 +1205,63 @@ AssertRequest(`${API}/posts`).method('POST').times(1)</code></pre></div>
     <p class="text-slate-300 text-sm leading-relaxed mb-4">
       <strong class="text-slate-200">Note:</strong> network capture uses the Chrome DevTools Protocol and is available in Chrome/Edge only.
     </p>
+    <h3 id="api-calls" class="text-xl font-semibold text-white mt-12 mb-3">API Calls <a href="#api-calls" class="heading-anchor">#</a></h3>
+    <p class="text-slate-300 text-sm leading-relaxed mb-4">
+      <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">ApiCall(url)</code> performs one HTTP request as a step — handy for setting up or checking backend state. Only the URL is required; chain methods to configure the rest.
+    </p>
+
+    <div class="rounded-xl border border-slate-700 bg-slate-950 mb-4"><pre class="code-scroll overflow-x-auto p-3"><code class="language-typescript">import { ApiCall } from '@tomationjs/dsl'
+
+ApiCall('https://api.example.com/users')
+  .method('POST')
+  .headers({ Authorization: 'Bearer {{ctx.token}}' })
+  .jsonBody({ name: 'Ana', email: '{{data.user.email}}' })
+  .status(201)
+  .timeout(5000)
+  .secret('password')
+  .save('userId', 'data.id')
+  .saveStatus('createStatus')
+  .inPage()</code></pre></div>
+
+    <div class="overflow-x-auto mb-4"><table class="w-full text-sm text-left border border-slate-700 rounded-lg overflow-hidden">
+      <thead class="bg-slate-800/80"><tr><th class="px-4 py-3 font-medium text-slate-200 border-b border-slate-700">Argument / method</th><th class="px-4 py-3 font-medium text-slate-200 border-b border-slate-700">Type</th><th class="px-4 py-3 font-medium text-slate-200 border-b border-slate-700">Required</th><th class="px-4 py-3 font-medium text-slate-200 border-b border-slate-700">Description</th></tr></thead>
+      <tbody>
+        <tr class="border-b border-slate-700/50"><td class="px-4 py-2.5 text-slate-300"><code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">ApiCall(url)</code></td><td class="px-4 py-2.5 text-slate-300"><code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">string</code></td><td class="px-4 py-2.5 text-slate-300">Required</td><td class="px-4 py-2.5 text-slate-300">Request URL. Must be non-empty.</td></tr>
+        <tr class="border-b border-slate-700/50"><td class="px-4 py-2.5 text-slate-300"><code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">.method(m)</code></td><td class="px-4 py-2.5 text-slate-300"><code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH'</code></td><td class="px-4 py-2.5 text-slate-300">Optional</td><td class="px-4 py-2.5 text-slate-300">HTTP method, uppercase and case-sensitive. Defaults to <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">'GET'</code>.</td></tr>
+        <tr class="border-b border-slate-700/50"><td class="px-4 py-2.5 text-slate-300"><code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">.headers(h)</code></td><td class="px-4 py-2.5 text-slate-300"><code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">Record&lt;string, string&gt;</code></td><td class="px-4 py-2.5 text-slate-300">Optional</td><td class="px-4 py-2.5 text-slate-300">Request headers.</td></tr>
+        <tr class="border-b border-slate-700/50"><td class="px-4 py-2.5 text-slate-300"><code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">.jsonBody(b)</code></td><td class="px-4 py-2.5 text-slate-300">JSON object or array</td><td class="px-4 py-2.5 text-slate-300">Optional</td><td class="px-4 py-2.5 text-slate-300">JSON body. Sends <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">Content-Type: application/json</code> unless a <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">Content-Type</code> header is set. Not allowed with GET or with <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">.rawBody</code>.</td></tr>
+        <tr class="border-b border-slate-700/50"><td class="px-4 py-2.5 text-slate-300"><code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">.rawBody(s)</code></td><td class="px-4 py-2.5 text-slate-300"><code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">string</code></td><td class="px-4 py-2.5 text-slate-300">Optional</td><td class="px-4 py-2.5 text-slate-300">Raw body string. Not allowed with GET or with <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">.jsonBody</code>.</td></tr>
+        <tr class="border-b border-slate-700/50"><td class="px-4 py-2.5 text-slate-300"><code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">.status(s)</code></td><td class="px-4 py-2.5 text-slate-300"><code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">number | '1xx'..'5xx' | { min, max } | Array&lt;number | 'Nxx'&gt;</code></td><td class="px-4 py-2.5 text-slate-300">Optional</td><td class="px-4 py-2.5 text-slate-300">Expected status. Codes are 100–599; a list holds 1–20 entries.</td></tr>
+        <tr class="border-b border-slate-700/50"><td class="px-4 py-2.5 text-slate-300"><code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">.timeout(ms)</code></td><td class="px-4 py-2.5 text-slate-300"><code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">number</code></td><td class="px-4 py-2.5 text-slate-300">Optional</td><td class="px-4 py-2.5 text-slate-300">Integer 1–600000 ms. Defaults to 30000.</td></tr>
+        <tr class="border-b border-slate-700/50"><td class="px-4 py-2.5 text-slate-300"><code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">.secret(...names)</code></td><td class="px-4 py-2.5 text-slate-300"><code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">string[]</code></td><td class="px-4 py-2.5 text-slate-300">Optional</td><td class="px-4 py-2.5 text-slate-300">Extra header and JSON field names to mask (see Secret masking).</td></tr>
+        <tr class="border-b border-slate-700/50"><td class="px-4 py-2.5 text-slate-300"><code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">.save(key, jsonPath?)</code></td><td class="px-4 py-2.5 text-slate-300"><code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">string, string?</code></td><td class="px-4 py-2.5 text-slate-300">Optional</td><td class="px-4 py-2.5 text-slate-300">Save the response body, or the value at <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">jsonPath</code> in a JSON body, to <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">{{ctx.key}}</code>. Values over 1,048,576 characters are truncated.</td></tr>
+        <tr class="border-b border-slate-700/50"><td class="px-4 py-2.5 text-slate-300"><code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">.saveStatus(key)</code></td><td class="px-4 py-2.5 text-slate-300"><code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">string</code></td><td class="px-4 py-2.5 text-slate-300">Optional</td><td class="px-4 py-2.5 text-slate-300">Save the status code as a decimal string to <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">{{ctx.key}}</code>.</td></tr>
+        <tr><td class="px-4 py-2.5 text-slate-300"><code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">.inPage()</code></td><td class="px-4 py-2.5 text-slate-300">none</td><td class="px-4 py-2.5 text-slate-300">Optional</td><td class="px-4 py-2.5 text-slate-300">Send the request from the page instead of the background.</td></tr>
+      </tbody>
+    </table></div>
+
+    <p class="text-slate-300 text-sm leading-relaxed mb-4">
+      <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">{{data.*}}</code>, <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">{{ctx.*}}</code> and <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">{{paramName}}</code> tokens are resolved in the URL, header values and body (string values at any depth; object keys are not resolved).
+    </p>
+
+    <h4 class="text-lg font-medium text-white mt-6 mb-2">Background vs. page context</h4>
+    <p class="text-slate-300 text-sm leading-relaxed mb-4">
+      By default the request runs in the <strong class="text-slate-200">Background_Context</strong>: the extension's background worker sends it. It is not a page request, so <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">AssertRequest</code> cannot see it. With <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">.inPage()</code> the request runs in the <strong class="text-slate-200">Page_Context</strong>: the content script sends it inside the page, so the page's cookies, session and CORS rules apply. These are ordinary page requests, so <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">AssertRequest</code> can see them.
+    </p>
+
+    <h4 class="text-lg font-medium text-white mt-6 mb-2">Success and failure</h4>
+    <p class="text-slate-300 text-sm leading-relaxed mb-4">
+      <strong class="text-slate-200">Success:</strong> with no <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">.status(...)</code>, the response status must be 200–299. With <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">.status(...)</code>, the step passes only if the status matches it; the 200–299 default is not applied.
+    </p>
+    <p class="text-slate-300 text-sm leading-relaxed mb-4">
+      <strong class="text-slate-200">Failure:</strong> a status mismatch, a network failure, a timeout (default 30000 ms), an unresolved token (<code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">{{ctx.*}}</code>, <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">{{data.*}}</code> or task parameter), or a save failure (<code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">.save(key, jsonPath)</code> with a body that is not valid JSON or a path that does not exist; the context key is left unchanged). A failed step follows the usual retry/skip/halt handling.
+    </p>
+
+    <h4 class="text-lg font-medium text-white mt-6 mb-2">Secret masking</h4>
+    <p class="text-slate-300 text-sm leading-relaxed mb-4">
+      Secret values are replaced with <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">***</code> in <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">LOG</code> messages, <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">STEP_STARTING</code> messages and persisted run records. The real values are still sent in the request. Headers masked by default (case-insensitive) are <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">Authorization</code>, <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">Proxy-Authorization</code>, <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">Cookie</code>, <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">Set-Cookie</code>, <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">X-API-Key</code> and <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">X-Auth-Token</code>, plus every name passed to <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">.secret(...)</code>. JSON body fields whose name equals a <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs font-mono">.secret(...)</code> name are masked at any depth, matched by exact case.
+    </p>
+
     <h2 id="network-log" class="text-2xl font-bold tracking-tight text-white mt-16 mb-4">Network Usage in the Run Log <a href="#network-log" class="heading-anchor">#</a></h2>
     <p class="text-slate-300 text-sm leading-relaxed mb-4">
       While a test runs, the requests the page makes are captured and shown inline in the run log, interleaved with the steps in the order they were initiated. Each captured request appears as its own entry directly beneath the step that was executing when it fired, so you can see exactly which action triggered which call.

@@ -138,7 +138,23 @@ export type Step =
   | { action: "assertExists"; target: string }
   | { action: "assertNotExists"; target: string }
   | { action: "assertHasText"; target: string; value: string }
+  | { action: "assertThat"; actual: string; expected: string }
   | { action: "assertRequest"; matcher: RequestMatcher; expectation: RequestExpectation }
+  | {
+      action: "apiCall";
+      method: string;
+      url: string;
+      pageContext: boolean;
+      headers?: Record<string, string>;
+      jsonBody?: unknown;
+      rawBody?: string;
+      status?: number | string | Array<number | string>;
+      timeoutMs?: number;
+      secretNames?: string[];
+      saveKey?: string;
+      saveJsonPath?: string;
+      saveStatusKey?: string;
+    }
   | { action: "task"; name: string; params?: Record<string, string> }
   | { action: "navigate"; url: string }
   | { action: "wait"; ms: number }
@@ -355,6 +371,14 @@ export declare function Select(value: string): { in(element: ElementDescriptor):
 export declare function AssertExists(element: ElementDescriptor): any;
 export declare function AssertNotExists(element: ElementDescriptor): any;
 export declare function AssertHasText(element: ElementDescriptor, text: string): any;
+
+// --- AssertThat ---
+
+export interface AssertThatBuilder {
+  isEqual(expected: string): any;
+}
+
+export declare function AssertThat(actual: string): AssertThatBuilder;
 export declare function Navigate(url: string): any;
 export declare function Wait(ms: number): any;
 export declare function WaitFor(element: ElementDescriptor): any;
@@ -399,6 +423,31 @@ export interface AssertRequestBuilder {
   times(n: number): AssertRequestBuilder;
 }
 export declare function AssertRequest(url?: string | RegExp | { glob: string }): AssertRequestBuilder;
+
+// --- ApiCall Types ---
+
+export type ApiCallStatus = number | string | Array<number | string>;
+
+export interface ApiCallBuilder {
+  __step: true;
+  action: 'apiCall';
+  url: string;
+  pageContext: boolean;
+  /** Chain call that sets the HTTP method; valueOf()/toString() return the current method (default 'GET'). */
+  method: ((m: string) => ApiCallBuilder) & { valueOf(): string; toString(): string };
+  headers(h: Record<string, string>): ApiCallBuilder;
+  jsonBody(obj: unknown): ApiCallBuilder;
+  rawBody(raw: string): ApiCallBuilder;
+  status(s: ApiCallStatus): ApiCallBuilder;
+  timeout(ms: number): ApiCallBuilder;
+  secret(...names: string[]): ApiCallBuilder;
+  save(key: string, jsonPath?: string): ApiCallBuilder;
+  saveStatus(key: string): ApiCallBuilder;
+  inPage(): ApiCallBuilder;
+  /** Plain step descriptor with `method` as a string and only the declared optional fields. */
+  toJSON(): Record<string, unknown>;
+}
+export declare function ApiCall(url: string): ApiCallBuilder;
 
 // --- Conditional ---
 

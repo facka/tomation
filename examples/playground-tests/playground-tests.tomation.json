@@ -727,6 +727,100 @@
   },
   "tests": [
     {
+      "name": "ApiCall inPage — request is sent from the page context",
+      "steps": [
+        {
+          "action": "apiCall",
+          "method": "GET",
+          "url": "https://jsonplaceholder.typicode.com/posts",
+          "pageContext": true,
+          "status": {
+            "kind": "exact",
+            "value": 200
+          },
+          "saveKey": "firstPostId",
+          "saveJsonPath": "0.id"
+        },
+        {
+          "action": "assertThat",
+          "actual": "{{ctx.firstPostId}}",
+          "expected": "1"
+        },
+        {
+          "action": "apiCall",
+          "method": "GET",
+          "url": "https://jsonplaceholder.typicode.com/posts/{{ctx.firstPostId}}/comments",
+          "pageContext": false,
+          "status": {
+            "kind": "exact",
+            "value": 200
+          }
+        }
+      ],
+      "sourceFile": "api-call-in-page"
+    },
+    {
+      "name": "ApiCall save — save a response field and use it in a later step",
+      "steps": [
+        {
+          "action": "apiCall",
+          "method": "GET",
+          "url": "https://jsonplaceholder.typicode.com/posts/1",
+          "pageContext": false,
+          "status": {
+            "kind": "exact",
+            "value": 200
+          },
+          "saveKey": "postId",
+          "saveJsonPath": "id"
+        },
+        {
+          "action": "assertThat",
+          "actual": "{{ctx.postId}}",
+          "expected": "1"
+        },
+        {
+          "action": "apiCall",
+          "method": "GET",
+          "url": "https://jsonplaceholder.typicode.com/posts/{{ctx.postId}}/comments",
+          "pageContext": false,
+          "status": {
+            "kind": "exact",
+            "value": 200
+          }
+        }
+      ],
+      "sourceFile": "api-call-save"
+    },
+    {
+      "name": "ApiCall saveStatus — save the HTTP status code and verify the endpoint is healthy",
+      "steps": [
+        {
+          "action": "apiCall",
+          "method": "GET",
+          "url": "https://jsonplaceholder.typicode.com/posts/1",
+          "pageContext": false,
+          "saveStatusKey": "statusCode"
+        },
+        {
+          "action": "assertThat",
+          "actual": "{{ctx.statusCode}}",
+          "expected": "200"
+        },
+        {
+          "action": "apiCall",
+          "method": "GET",
+          "url": "https://jsonplaceholder.typicode.com/users/1",
+          "pageContext": false,
+          "status": {
+            "kind": "exact",
+            "value": 200
+          }
+        }
+      ],
+      "sourceFile": "api-call-save"
+    },
+    {
       "name": "Login with valid credentials",
       "steps": [
         {

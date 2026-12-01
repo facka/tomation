@@ -338,6 +338,49 @@ Press('Enter').in(searchInput)
 Press('ArrowDown', { alt: true }).in(dropdown)
 ```
 
+### AssertThat — String Equality Assertion
+
+`AssertThat(actual).isEqual(expected)` asserts that a resolved string value equals an expected string. Both `actual` and `expected` may be plain string literals or strings containing `{{ctx.*}}`, `{{data.*}}`, or task parameter tokens. This is the natural companion to `ApiCall.save(...)` and `.saveStatus(...)` for verifying values saved to context.
+
+```typescript
+import { Test, ApiCall, AssertThat } from '@tomationjs/dsl'
+
+Test('API returns correct status code', () => {
+  ApiCall('https://api.example.com/users/123')
+    .method('GET')
+    .status(200)
+    .saveStatus('responseCode')
+
+  // Verify the saved status code equals '200'
+  AssertThat('{{ctx.responseCode}}').isEqual('200')
+})
+
+Test('Saved context value matches expected value', () => {
+  ApiCall('https://api.example.com/data')
+    .jsonBody({ id: 42 })
+    .save('userId', 'data.id')
+
+  // Compare saved value against dynamic expected value
+  AssertThat('{{ctx.userId}}').isEqual('42')
+})
+```
+
+| Argument | Type | Required | Description |
+|----------|------|----------|-------------|
+| `AssertThat(actual)` | `string` | Required | The string to assert. May be a plain string literal or contain `{{ctx.*}}`, `{{data.*}}`, or `{{paramName}}` tokens. Must be non-empty. |
+| `.isEqual(expected)` | `string` | Required | The expected string value. May be a plain string literal or contain `{{ctx.*}}`, `{{data.*}}`, or `{{paramName}}` tokens. Must be non-empty. |
+
+**Token resolution** — Both `actual` and `expected` are resolved at runtime:
+- `{{ctx.key}}` → value saved earlier in the test run
+- `{{data.path.to.value}}` → value from a data template
+- `{{paramName}}` → task or automation parameter value
+
+**Failure behavior** — The step fails if:
+- A token cannot be resolved (missing context key, data path, or parameter)
+- The resolved strings do not match exactly (case-sensitive, no trimming)
+
+The error message contains both the resolved actual and resolved expected values for debugging.
+
 ### Save to Context
 
 Save actions extract dynamic values during test execution and store them in a per-run context store. Later steps can reference saved values using `{{ctx.keyName}}` template syntax.
@@ -398,6 +441,60 @@ Navigate('{{ctx.linkUrl}}')
 ```
 
 Context values persist for the entire test run across task boundaries, but reset between runs. Overwriting a key simply stores the new value — no error is produced.
+
+### API Calls
+
+`ApiCall(url)` performs one HTTP request as a step — handy for setting up or checking backend state. Only the URL is required; chain methods to configure the rest.
+
+```typescript
+import { Test, ApiCall } from '@tomationjs/dsl'
+
+Test('Create a user through the API', () => {
+  ApiCall('https://api.example.com/users')
+    .method('POST')
+    .headers({ Authorization: 'Bearer {{ctx.token}}' })
+    .jsonBody({ name: 'Ana', email: '{{data.user.email}}' })
+    .status(201)
+    .timeout(5000)
+    .secret('password')
+    .save('userId', 'data.id')
+    .saveStatus('createStatus')
+})
+```
+
+| Argument / method | Type | Required | Description |
+|-------------------|------|----------|-------------|
+| `ApiCall(url)` | `string` | Required | Request URL. Must be non-empty. |
+| `.method(m)` | `'GET' \| 'POST' \| 'PUT' \| 'DELETE' \| 'PATCH'` | Optional | HTTP method, uppercase and case-sensitive. Default `'GET'`. |
+| `.headers(h)` | `Record<string, string>` | Optional | Request headers. |
+| `.jsonBody(b)` | JSON object or array | Optional | JSON body. Sends `Content-Type: application/json` unless a `Content-Type` header is set. Not allowed with GET or with `.rawBody`. |
+| `.rawBody(s)` | `string` | Optional | Raw body string. Not allowed with GET or with `.jsonBody`. |
+| `.status(s)` | `number \| '1xx'..'5xx' \| { min, max } \| Array<number \| 'Nxx'>` | Optional | Expected status. Codes are 100–599; a list holds 1–20 entries. |
+| `.timeout(ms)` | `number` | Optional | Integer 1–600000 ms. Default 30000. |
+| `.secret(...names)` | `string[]` | Optional | Extra names to mask (see below). |
+| `.save(key, jsonPath?)` | `string, string?` | Optional | Save the response body, or the value at `jsonPath` in a JSON body, to `{{ctx.key}}`. Values over 1,048,576 characters are truncated. |
+| `.saveStatus(key)` | `string` | Optional | Save the status code as a decimal string to `{{ctx.key}}`. |
+| `.inPage()` | none | Optional | Send the request from the page instead of the background. |
+
+`{{data.*}}`, `{{ctx.*}}` and `{{paramName}}` tokens are resolved in the URL, header values and body (string values at any depth; object keys are not resolved).
+
+#### Background vs. page context
+
+- **Background_Context** (default): the extension's background worker sends the request. It is not a page request, so `AssertRequest` cannot see it.
+- **Page_Context** (`.inPage()`): the content script sends the request inside the page, so the page's cookies, session and CORS rules apply. These are ordinary page requests, so `AssertRequest` can see them.
+
+#### Success and failure
+
+- **Success:** with no `.status(...)`, the status is 200–299. With `.status(...)`, the step passes only if the status matches it; the 200–299 default is not applied.
+- **Failure:** status mismatch, network failure, timeout (default 30000 ms), unresolved token (`{{ctx.*}}`, `{{data.*}}` or task parameter), or save failure (`.save(key, jsonPath)` with a body that is not valid JSON or a path that does not exist; the context key is left unchanged).
+- A failed step follows the usual retry/skip/halt handling.
+
+#### Secret masking
+
+Secret values are replaced with `***` in `LOG` messages, `STEP_STARTING` messages and persisted run records. The real values are still sent in the request.
+
+- Headers masked by default (case-insensitive): `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie`, `X-API-Key`, `X-Auth-Token`, plus every name passed to `.secret(...)`.
+- JSON body fields whose name equals a `.secret(...)` name are masked at any depth, matched by exact case.
 
 ### Date Helpers
 

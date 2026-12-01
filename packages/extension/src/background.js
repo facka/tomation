@@ -368,9 +368,11 @@ function resolveRuntimeTemplate(descriptor, params) {
  * @param {string} value - The string to resolve
  * @param {object} params - The params map from the task invocation
  * @param {object} [contextStore] - The per-run context store (key → value)
+ * @param {boolean} [strict] - When true, an unknown data path or parameter name returns
+ *   { __dataError } / { __paramError } instead of warning (used by resolveApiCallStep).
  * @returns {string|object} - Fully resolved string, or { __ctxError: "..." } on missing context key
  */
-function resolveValue(value, params, contextStore) {
+function resolveValue(value, params, contextStore, strict) {
   if (value === undefined || value === null) return value;
 
   // Object-typed runtime values (dateHelper, runtimeTemplate)
@@ -422,6 +424,8 @@ function resolveValue(value, params, contextStore) {
   }
 
   // Resolve {{data.templateName.property}} tokens using the dataStore
+  var dataError = null;
+  var paramError = null;
   resolved = resolved.replace(/\{\{data\.([^}]+)\}\}/g, function (match, dataPath) {
     if (runState.dataStore && runState.dataStore.hasOwnProperty(dataPath)) {
       var dataVal = runState.dataStore[dataPath];
@@ -431,9 +435,17 @@ function resolveValue(value, params, contextStore) {
       }
       return String(dataVal);
     }
+    if (strict) {
+      if (!dataError) dataError = 'Unknown data path "' + dataPath + '"';
+      return match;
+    }
     console.warn('[tomation] Unknown data path "' + dataPath + '"');
     return match;
   });
+
+  if (dataError) {
+    return { __dataError: dataError };
+  }
 
   // Resolve {{paramName}} tokens
   resolved = resolved.replace(/\{\{([^}]+)\}\}/g, function (match, paramName) {
@@ -449,9 +461,17 @@ function resolveValue(value, params, contextStore) {
       }
       return (paramVal !== undefined && paramVal !== null) ? String(paramVal) : '';
     }
+    if (strict) {
+      if (!paramError) paramError = 'Unknown parameter "' + paramName + '"';
+      return match;
+    }
     console.warn('[tomation] Missing param "' + paramName + '" — substituting empty string');
     return '';
   });
+
+  if (paramError) {
+    return { __paramError: paramError };
+  }
 
   // Resolve any $random tokens embedded in the string
   resolved = resolved.replace(/\$random/g, function () {
@@ -459,6 +479,373 @@ function resolveValue(value, params, contextStore) {
   });
 
   return resolved;
+}
+
+var API_CALL_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
+
+/**
+ * Resolve every token in an apiCall step (url, header values, string leaves of
+ * jsonBody/rawBody) before the request is sent. Object keys and non-string
+ * leaves are left unchanged.
+ *
+ * @param {object} step - Compiled apiCall step
+ * @param {object} params - Task params map
+ * @param {object} [contextStore] - Per-run context store
+ * @returns {{ok: true, resolved: object}|{ok: false, error: string}}
+ */
+function resolveApiCallStep(step, params, contextStore) {
+  if (!step || typeof step !== 'object') {
+    return { ok: false, error: 'apiCall step is missing required fields: method, url' };
+  }
+
+  var missing = [];
+  if (step.method === undefined || step.method === null || step.method === '') missing.push('method');
+  if (step.url === undefined || step.url === null || step.url === '') missing.push('url');
+  if (missing.length > 0) {
+    return { ok: false, error: 'apiCall step is missing required field(s): ' + missing.join(', ') };
+  }
+  if (API_CALL_METHODS.indexOf(step.method) === -1) {
+    return {
+      ok: false,
+      error: 'Invalid method "' + String(step.method) + '". Accepted methods: ' + API_CALL_METHODS.join(', ')
+    };
+  }
+
+  var failure = null;
+
+  function resolveToken(str) {
+    var r = resolveValue(str, params, contextStore, true);
+    if (r && typeof r === 'object') {
+      if (r.__ctxError) { failure = r.__ctxError; return str; }
+      if (r.__dataError) { failure = r.__dataError; return str; }
+      if (r.__paramError) { failure = r.__paramError; return str; }
+    }
+    return r;
+  }
+
+  function resolveDeep(val) {
+    if (failure) return val;
+    if (typeof val === 'string') return resolveToken(val);
+    if (Array.isArray(val)) {
+      var arr = [];
+      for (var i = 0; i < val.length; i++) arr.push(resolveDeep(val[i]));
+      return arr;
+    }
+    if (val !== null && typeof val === 'object') {
+      var out = {};
+      var keys = Object.keys(val);
+      for (var k = 0; k < keys.length; k++) out[keys[k]] = resolveDeep(val[keys[k]]);
+      return out;
+    }
+    return val;
+  }
+
+  var resolved = { method: step.method };
+
+  var url = resolveToken(step.url);
+  if (failure) return { ok: false, error: failure };
+  resolved.url = typeof url === 'string' ? url : String(url);
+
+  if (step.headers && typeof step.headers === 'object') {
+    var headers = {};
+    var hNames = Object.keys(step.headers);
+    for (var h = 0; h < hNames.length; h++) {
+      var hv = step.headers[hNames[h]];
+      var rhv = typeof hv === 'string' ? resolveToken(hv) : hv;
+      if (failure) return { ok: false, error: failure };
+      headers[hNames[h]] = (typeof rhv === 'string' || rhv === undefined || rhv === null) ? rhv : String(rhv);
+    }
+    resolved.headers = headers;
+  }
+
+  if (step.jsonBody !== undefined) {
+    resolved.jsonBody = resolveDeep(step.jsonBody);
+    if (failure) return { ok: false, error: failure };
+  }
+  if (step.rawBody !== undefined) {
+    resolved.rawBody = resolveDeep(step.rawBody);
+    if (failure) return { ok: false, error: failure };
+  }
+  if (step.timeoutMs !== undefined) resolved.timeoutMs = step.timeoutMs;
+
+  return { ok: true, resolved: resolved };
+}
+
+var API_CALL_DEFAULT_TIMEOUT_MS = 30000;
+var API_CALL_PAGE_UNAVAILABLE_ERROR = 'page context is unavailable';
+
+/**
+ * Effective Request_Timeout for an apiCall (declared value, else 30000 ms).
+ * @param {number} [timeoutMs]
+ * @returns {number}
+ */
+function getApiCallTimeout(timeoutMs) {
+  return (typeof timeoutMs === 'number' && timeoutMs > 0) ? timeoutMs : API_CALL_DEFAULT_TIMEOUT_MS;
+}
+
+/**
+ * Build the fetch init for a resolved apiCall step. Content-Type rule: when
+ * `jsonBody` is declared and no Content-Type header (case-insensitive) exists,
+ * the body is JSON-serialized and `Content-Type: application/json` is added.
+ * Redirects are left to native fetch.
+ *
+ * @param {object} resolved - Output of resolveApiCallStep
+ * @returns {{method: string, headers: object, credentials: string, body?: string}}
+ */
+function buildApiCallRequestInit(resolved) {
+  var headers = {};
+  var hasContentType = false;
+  if (resolved.headers) {
+    Object.keys(resolved.headers).forEach(function (name) {
+      headers[name] = resolved.headers[name];
+      if (name.toLowerCase() === 'content-type') hasContentType = true;
+    });
+  }
+  var init = { method: resolved.method, headers: headers, credentials: 'include' };
+  if (resolved.jsonBody !== undefined) {
+    init.body = JSON.stringify(resolved.jsonBody);
+    if (!hasContentType) headers['Content-Type'] = 'application/json';
+  } else if (resolved.rawBody !== undefined) {
+    init.body = resolved.rawBody;
+  }
+  return init;
+}
+
+/**
+ * Send the request from the Background_Worker with fetch. The request is
+ * aborted on timeout and when the run is stopped.
+ *
+ * Resolves (never rejects) with
+ *   { ok: true, status, statusText, responseBody, elapsedMs } or
+ *   { ok: false, error, timedOut?, aborted?, elapsedMs } (no status).
+ *
+ * @param {object} resolved - Output of resolveApiCallStep
+ * @param {number} [timeoutMs] - Overrides resolved.timeoutMs
+ * @returns {Promise<object>}
+ */
+function sendApiCallFromBackground(resolved, timeoutMs) {
+  var timeout = getApiCallTimeout(timeoutMs !== undefined ? timeoutMs : resolved.timeoutMs);
+  var controller = new AbortController();
+  var timedOut = false;
+  var stopped = false;
+  var startedAt = Date.now();
+
+  var timer = setTimeout(function () { timedOut = true; controller.abort(); }, timeout);
+  var stopWatch = setInterval(function () {
+    if (runState.stopRequested) { stopped = true; controller.abort(); }
+  }, 100);
+
+  function cleanup() { clearTimeout(timer); clearInterval(stopWatch); }
+  function elapsed() { return Math.max(0, Date.now() - startedAt); }
+
+  var init = buildApiCallRequestInit(resolved);
+  init.signal = controller.signal;
+
+  return fetch(resolved.url, init).then(function (response) {
+    return response.text().then(function (text) {
+      cleanup();
+      return {
+        ok: true,
+        status: response.status,
+        statusText: response.statusText || '',
+        responseBody: text,
+        elapsedMs: elapsed()
+      };
+    });
+  }).catch(function (err) {
+    cleanup();
+    if (timedOut) {
+      return { ok: false, timedOut: true, error: 'Request timed out after ' + timeout + ' ms', elapsedMs: elapsed() };
+    }
+    if (stopped) {
+      return { ok: false, aborted: true, error: 'Request aborted', elapsedMs: elapsed() };
+    }
+    var detail = (err && err.message) ? err.message : String(err);
+    return { ok: false, error: 'Network error: ' + detail, elapsedMs: elapsed() };
+  });
+}
+
+/**
+ * Dispatch the resolved step to the Content_Script (Page_Context). When the run
+ * is stopped while the request is in flight, an API_CALL_ABORT is sent to the page.
+ *
+ * Resolves (never rejects) with the same shape as sendApiCallFromBackground.
+ *
+ * @param {object} resolved - Output of resolveApiCallStep
+ * @param {number} [timeoutMs]
+ * @param {number} stepIndex
+ * @returns {Promise<object>}
+ */
+function dispatchApiCallToPage(resolved, timeoutMs, stepIndex) {
+  var startedAt = Date.now();
+  var finished = false;
+  var abortSent = false;
+
+  var msg = { type: 'EXECUTE_STEP', action: 'apiCall', stepIndex: stepIndex };
+  Object.keys(resolved).forEach(function (k) { msg[k] = resolved[k]; });
+  msg.timeoutMs = getApiCallTimeout(timeoutMs !== undefined ? timeoutMs : resolved.timeoutMs);
+
+  var stopWatch = setInterval(function () {
+    if (runState.stopRequested && !finished && !abortSent) {
+      abortSent = true;
+      try {
+        var p = api.tabs.sendMessage(runState.lockedTabId, { type: 'API_CALL_ABORT', stepIndex: stepIndex });
+        if (p && typeof p.catch === 'function') p.catch(function () {});
+      } catch (e) { /* page already gone */ }
+    }
+  }, 100);
+
+  function elapsed() { return Math.max(0, Date.now() - startedAt); }
+
+  return Promise.resolve().then(function () {
+    return sendMessageToLockedTab(msg);
+  }).then(function (result) {
+    finished = true;
+    clearInterval(stopWatch);
+    if (!result || typeof result !== 'object') {
+      return { ok: false, error: API_CALL_PAGE_UNAVAILABLE_ERROR, elapsedMs: elapsed() };
+    }
+    if (result.error === CONTENT_SCRIPT_UNAVAILABLE_ERROR) {
+      return { ok: false, error: API_CALL_PAGE_UNAVAILABLE_ERROR, elapsedMs: elapsed() };
+    }
+    if (result.ok) {
+      return {
+        ok: true,
+        status: result.status,
+        statusText: result.statusText || '',
+        responseBody: result.responseBody == null ? '' : result.responseBody,
+        elapsedMs: elapsed()
+      };
+    }
+    return { ok: false, error: result.error || 'Request failed', elapsedMs: elapsed() };
+  }, function (err) {
+    finished = true;
+    clearInterval(stopWatch);
+    return {
+      ok: false,
+      error: API_CALL_PAGE_UNAVAILABLE_ERROR + ': ' + ((err && err.message) || String(err)),
+      elapsedMs: elapsed()
+    };
+  });
+}
+
+/**
+ * Describe an Expected_Status criterion for failure messages.
+ * @param {object} [expected]
+ * @returns {string}
+ */
+function describeApiCallExpected(expected) {
+  if (expected === undefined || expected === null) return '2xx (200-299)';
+  if (expected.kind === 'exact') return String(expected.value);
+  if (expected.kind === 'range') return expected.min + '-' + expected.max;
+  if (expected.kind === 'list') return (expected.items || []).join(', ');
+  return JSON.stringify(expected);
+}
+
+/**
+ * Evaluate the outcome of a sent request against the step's Expected_Status.
+ *
+ * @param {object} step - Compiled apiCall step
+ * @param {object} response - Result of sendApiCallFromBackground / dispatchApiCallToPage
+ * @returns {{ok: boolean, error?: string, response: object}}
+ *   `response` is always retained, also on mismatch.
+ */
+function evaluateApiCallOutcome(step, response) {
+  var res = response || {};
+  if (!res.ok || res.status === undefined || res.status === null) {
+    // Network failure, timeout, abort or unreachable page: no status recorded.
+    return { ok: false, error: res.error || 'Network error: request failed', response: res };
+  }
+  var fn = _ncFn('evaluateApiCallStatus');
+  var matched = fn(res.status, step ? step.status : undefined);
+  if (matched) return { ok: true, response: res };
+  return {
+    ok: false,
+    error: ('Unexpected status ' + res.status + ' ' + (res.statusText || '')).trim() +
+      ', expected ' + describeApiCallExpected(step ? step.status : undefined),
+    response: res
+  };
+}
+
+/**
+ * Look up a value at a JSON path (dot segments and [n] indexes, optional
+ * leading "$").
+ * @returns {{found: boolean, value?: *}}
+ */
+function lookupApiCallJsonPath(doc, path) {
+  var p = String(path).replace(/^\$\.?/, '');
+  var segments = [];
+  p.replace(/\[(\d+)\]|([^.\[\]]+)/g, function (m, idx, name) {
+    segments.push(idx !== undefined ? idx : name);
+    return m;
+  });
+  var cur = doc;
+  for (var i = 0; i < segments.length; i++) {
+    if (cur === null || typeof cur !== 'object' ||
+        !Object.prototype.hasOwnProperty.call(cur, segments[i])) {
+      return { found: false };
+    }
+    cur = cur[segments[i]];
+  }
+  return { found: true, value: cur };
+}
+
+function emitApiCallInfo(message) {
+  safeSendMessage({ type: 'LOG', stepIndex: null, action: 'apiCallInfo', ok: true, info: { message: message } });
+}
+
+/**
+ * Evaluate an apiCall response, save requested values and return the verdict.
+ *
+ * Order: `saveStatus` is written whenever a status was received (before a
+ * mismatch failure); the body (`save`) is written only after the status matched.
+ * A save failure (invalid JSON, missing path) leaves the store unchanged for the
+ * save key. Real values are stored even when the key equals a Secret_Name.
+ * Values over 1,048,576 characters are truncated and a Run_Log entry is emitted.
+ *
+ * @param {object} step - Compiled apiCall step
+ * @param {object} response - Result of sendApiCallFromBackground / dispatchApiCallToPage
+ * @param {object} contextStore - runState.contextStore
+ * @param {function(string)} [log] - Receives Run_Log messages (default: info LOG row)
+ * @returns {{ok: boolean, error?: string, response: object}}
+ */
+function saveApiCallResult(step, response, contextStore, log) {
+  var emit = typeof log === 'function' ? log : emitApiCallInfo;
+  var outcome = evaluateApiCallOutcome(step, response);
+  var res = outcome.response;
+  if (!res.ok || res.status === undefined || res.status === null) return outcome;
+
+  function store(key, value) {
+    var t = _ncFn('truncateApiCallSavedValue')(value);
+    if (t.truncated) {
+      emit('Saved value for context key "' + key + '" was truncated to ' + t.value.length + ' characters');
+    }
+    contextStore[key] = t.value;
+  }
+
+  if (step.saveStatusKey) store(step.saveStatusKey, String(res.status));
+
+  if (!outcome.ok) return outcome;
+
+  if (step.saveKey) {
+    var body = res.responseBody == null ? '' : String(res.responseBody);
+    if (step.saveJsonPath) {
+      var doc;
+      try {
+        doc = JSON.parse(body);
+      } catch (e) {
+        return { ok: false, error: 'Response body is not valid JSON, cannot save path "' + step.saveJsonPath + '"', response: res };
+      }
+      var found = lookupApiCallJsonPath(doc, step.saveJsonPath);
+      if (!found.found) {
+        return { ok: false, error: 'JSON path "' + step.saveJsonPath + '" not found in response body', response: res };
+      }
+      store(step.saveKey, typeof found.value === 'string' ? found.value : JSON.stringify(found.value));
+    } else {
+      store(step.saveKey, body);
+    }
+  }
+  return outcome;
 }
 
 /**
@@ -611,6 +998,28 @@ function expandStep(step, tasksMap, pageElements, params, taskPath, checkedPaths
   if (step.action === 'saveExpression') {
     if (checkedPaths && !checkedPaths[sourcePath]) return [];
     return [{ action: 'saveExpression', value: step.value, key: step.key, _taskPath: taskPath }];
+  }
+
+  // apiCall steps are resolved at execution time (resolveApiCallStep needs the
+  // live context store), so the compiled step is carried through unchanged,
+  // together with the task params needed to resolve {{paramName}} tokens.
+  if (step.action === 'apiCall') {
+    if (checkedPaths && !checkedPaths[sourcePath]) return [];
+    var apiCallStep = Object.assign({}, step);
+    apiCallStep._params = params || {};
+    apiCallStep._taskPath = taskPath;
+    return [apiCallStep];
+  }
+
+  // assertThat steps are resolved at execution time (resolveValue needs the
+  // live context store), so the compiled step is carried through unchanged,
+  // together with the task params needed to resolve {{paramName}} tokens.
+  if (step.action === 'assertThat') {
+    if (checkedPaths && !checkedPaths[sourcePath]) return [];
+    var assertThatStep = Object.assign({}, step);
+    assertThatStep._params = params || {};
+    assertThatStep._taskPath = taskPath;
+    return [assertThatStep];
   }
 
   if (checkedPaths && !checkedPaths[sourcePath]) return [];
@@ -985,7 +1394,9 @@ var runState = {
   // `executing` is true while a step is dispatched and not yet resolved;
   // `lastExecutedIndex` is the index of the most recently completed step (-1 = none).
   executing: false,
-  lastExecutedIndex: -1
+  lastExecutedIndex: -1,
+  // Masked apiCall LOG payloads for persistence (see buildRunResultsRecord).
+  apiCallRecords: []
 };
 
 // ---------------------------------------------------------------------------
@@ -1056,6 +1467,7 @@ function resetRunState() {
   // Reset network-capture attribution tracking (Req 4.1, 4.3).
   runState.executing = false;
   runState.lastExecutedIndex = -1;
+  runState.apiCallRecords = [];
   // Reset the per-run network-capture state alongside run state.
   resetNetworkState();
 }
@@ -1951,6 +2363,12 @@ function buildLogMsg(stepIndex, step, ok, error, findTrace) {
     if (step.expectation) logMsg.expectation = step.expectation;
     if (step._matchCount != null) logMsg.matchCount = step._matchCount;
   }
+  // AssertThat resolved values: forward so the panel can render both sides
+  // of the comparison (Req 4.1, 4.2, 4.3).
+  if (step.action === 'assertThat') {
+    if (step._resolvedActual != null) logMsg.resolvedActual = step._resolvedActual;
+    if (step._resolvedExpected != null) logMsg.resolvedExpected = step._resolvedExpected;
+  }
   // Include context data for successful save steps
   if (ok && (step.action === 'saveText' || step.action === 'saveValue' ||
              step.action === 'saveAttribute' || step.action === 'saveExpression')) {
@@ -2053,6 +2471,21 @@ function emitStepPlan(resolvedSteps, originalSteps, tasksMap, checkedSteps) {
     // Table cell accessor: forwarded so the queued plan shows the row/column.
     if (rs.accessor != null) {
       entry.accessor = rs.accessor;
+    }
+    // apiCall: preview the method and the URL template exactly as declared
+    // (tokens unresolved, Req 6.6).
+    if (rs.action === 'apiCall') {
+      entry.method = rs.method;
+      entry.httpMethod = rs.method;
+      entry.url = rs.url;
+      entry.httpUrl = rs.url;
+      entry.pageContext = !!rs.pageContext;
+    }
+    // assertThat: include the unresolved actual and expected so the panel can
+    // show the queued step before it executes (Req 4.4).
+    if (rs.action === 'assertThat') {
+      entry.actual = rs.actual;
+      entry.expected = rs.expected;
     }
     planSteps.push(entry);
   }
@@ -2445,6 +2878,17 @@ function runStepLoop() {
       return handleUploadStep(step, currentIndex);
     }
 
+    // Handle apiCall steps in the background (HTTP request, not a DOM step)
+    if (step.action === 'apiCall') {
+      return handleApiCallStep(step, currentIndex);
+    }
+
+    // Handle assertThat steps entirely in the background (no DOM, no content script)
+    if (step.action === 'assertThat') {
+      safeSendMessage({ type: 'STEP_STARTING', stepIndex: currentIndex, action: 'assertThat' });
+      return handleAssertThatStep(step, currentIndex);
+    }
+
     // Handle saveExpression steps entirely in the background (no message sent to runtime)
     if (step.action === 'saveExpression') {
       var resolvedValue = resolveValue(step.value, {}, runState.contextStore);
@@ -2662,6 +3106,416 @@ function runStepLoop() {
       });
     });
     }); // end waitForTabSwitch.then
+  });
+}
+
+/**
+ * Handle an assertThat step entirely in the background (no DOM, no content script).
+ * Resolves both actual and expected values, compares with exact string equality,
+ * and emits LOG before advancing or entering the retry/skip/halt path.
+ *
+ * @param {object} step - Compiled assertThat step { action, actual, expected, _params, _taskPath }
+ * @param {number} currentIndex - The current step index
+ * @returns {Promise}
+ */
+function handleAssertThatStep(step, currentIndex) {
+  var params = step._params || {};
+
+  // Defensive guard: fail immediately if actual or expected is missing or empty.
+  var missing = [];
+  if (!step.actual || typeof step.actual !== 'string' || step.actual === '') missing.push('actual');
+  if (!step.expected || typeof step.expected !== 'string' || step.expected === '') missing.push('expected');
+  if (missing.length > 0) {
+    var guardError = 'assertThat step is missing required field(s): ' + missing.join(', ');
+    emitLog(currentIndex, step, false, guardError);
+    runState.failCount++;
+    if (runState.config.allowRetryOnFailure || runState.config.allowContinueOnFailure) {
+      runState.awaitingAction = true;
+      runState.failedStepIndex = currentIndex;
+      safeSendMessage({
+        type: 'STEP_FAILED_AWAITING_ACTION',
+        stepIndex: currentIndex,
+        action: step.action,
+        target: null,
+        value: null,
+        error: guardError
+      });
+      return Promise.resolve();
+    }
+    detachNetworkCapture();
+    teardownTabTracker();
+    unlockTab();
+    runState.running = false;
+    emitSummary('RUN_COMPLETE', currentIndex + 1, runState.passCount, runState.failCount);
+    return Promise.resolve();
+  }
+
+  // Resolve actual value
+  var resolvedActual = resolveValue(step.actual, params, runState.contextStore, true);
+  if (resolvedActual && typeof resolvedActual === 'object') {
+    var actualError = resolvedActual.__ctxError || resolvedActual.__dataError || resolvedActual.__paramError || 'Token resolution failed';
+    emitLog(currentIndex, step, false, actualError);
+    runState.failCount++;
+    if (runState.config.allowRetryOnFailure || runState.config.allowContinueOnFailure) {
+      runState.awaitingAction = true;
+      runState.failedStepIndex = currentIndex;
+      safeSendMessage({
+        type: 'STEP_FAILED_AWAITING_ACTION',
+        stepIndex: currentIndex,
+        action: step.action,
+        target: null,
+        value: null,
+        error: actualError
+      });
+      return Promise.resolve();
+    }
+    detachNetworkCapture();
+    teardownTabTracker();
+    unlockTab();
+    runState.running = false;
+    emitSummary('RUN_COMPLETE', currentIndex + 1, runState.passCount, runState.failCount);
+    return Promise.resolve();
+  }
+
+  // Resolve expected value
+  var resolvedExpected = resolveValue(step.expected, params, runState.contextStore, true);
+  if (resolvedExpected && typeof resolvedExpected === 'object') {
+    var expectedError = resolvedExpected.__ctxError || resolvedExpected.__dataError || resolvedExpected.__paramError || 'Token resolution failed';
+    emitLog(currentIndex, step, false, expectedError);
+    runState.failCount++;
+    if (runState.config.allowRetryOnFailure || runState.config.allowContinueOnFailure) {
+      runState.awaitingAction = true;
+      runState.failedStepIndex = currentIndex;
+      safeSendMessage({
+        type: 'STEP_FAILED_AWAITING_ACTION',
+        stepIndex: currentIndex,
+        action: step.action,
+        target: null,
+        value: null,
+        error: expectedError
+      });
+      return Promise.resolve();
+    }
+    detachNetworkCapture();
+    teardownTabTracker();
+    unlockTab();
+    runState.running = false;
+    emitSummary('RUN_COMPLETE', currentIndex + 1, runState.passCount, runState.failCount);
+    return Promise.resolve();
+  }
+
+  // Exact string comparison
+  var passed = resolvedActual === resolvedExpected;
+
+  // Stash resolved values on the step so buildLogMsg can forward them to the panel.
+  step._resolvedActual = resolvedActual;
+  step._resolvedExpected = resolvedExpected;
+
+  if (passed) {
+    emitLog(currentIndex, step, true);
+    runState.passCount++;
+    runState.stepIndex++;
+    return new Promise(function (resolve) { setTimeout(resolve, 0); }).then(function () {
+      return runStepLoop();
+    });
+  }
+
+  // Failure path
+  var failError = 'AssertThat failed: actual "' + resolvedActual + '" does not equal expected "' + resolvedExpected + '"';
+  emitLog(currentIndex, step, false, failError);
+  runState.failCount++;
+
+  if (runState.config.allowRetryOnFailure || runState.config.allowContinueOnFailure) {
+    runState.awaitingAction = true;
+    runState.failedStepIndex = currentIndex;
+    safeSendMessage({
+      type: 'STEP_FAILED_AWAITING_ACTION',
+      stepIndex: currentIndex,
+      action: step.action,
+      target: null,
+      value: null,
+      error: failError
+    });
+    return Promise.resolve();
+  }
+
+  detachNetworkCapture();
+  teardownTabTracker();
+  unlockTab();
+  runState.running = false;
+  emitSummary('RUN_COMPLETE', currentIndex + 1, runState.passCount, runState.failCount);
+  return Promise.resolve();
+}
+
+var API_CALL_ERROR_MAX_CHARS = 500;
+
+/**
+ * Collect the real values of every sensitive header and secret-named JSON body
+ * field of a resolved apiCall request, so they can be scrubbed from error text.
+ *
+ * @param {object} resolved - Output of resolveApiCallStep
+ * @param {string[]} secretNames
+ * @returns {string[]}
+ */
+function collectApiCallSecretValues(resolved, secretNames) {
+  var values = [];
+  if (!resolved) return values;
+  var isSensitive = _ncFn('isSensitiveHeaderName');
+
+  if (resolved.headers && isSensitive) {
+    Object.keys(resolved.headers).forEach(function (name) {
+      var v = resolved.headers[name];
+      if (isSensitive(name, secretNames) && v != null && v !== '') values.push(String(v));
+    });
+  }
+
+  function walk(node) {
+    if (Array.isArray(node)) { node.forEach(walk); return; }
+    if (node && typeof node === 'object') {
+      Object.keys(node).forEach(function (k) {
+        if (secretNames.indexOf(k) !== -1 && node[k] != null && node[k] !== '' && typeof node[k] !== 'object') {
+          values.push(String(node[k]));
+        }
+        walk(node[k]);
+      });
+    }
+  }
+  if (secretNames.length > 0 && resolved.jsonBody !== undefined) walk(resolved.jsonBody);
+  return values;
+}
+
+/**
+ * Masked display fields shared by STEP_STARTING (headers/method/url/context).
+ */
+function buildApiCallDisplayBase(step, resolved, secretValues) {
+  var secretNames = step.secretNames || [];
+  var maskHeaders = _ncFn('maskApiCallHeaders');
+  var maskStr = _ncFn('maskSecretsInString');
+  var url = resolved ? resolved.url : step.url;
+  var headers = resolved ? resolved.headers : step.headers;
+  return {
+    httpMethod: step.method,
+    httpUrl: maskStr ? maskStr(url, secretValues) : url,
+    pageContext: !!step.pageContext,
+    headers: maskHeaders ? maskHeaders(headers || {}, secretNames) : {}
+  };
+}
+
+/**
+ * Wait while the run is paused; resolves immediately when it is not.
+ * @returns {Promise}
+ */
+function waitWhileApiCallPaused() {
+  if (!runState.paused) return Promise.resolve();
+  return new Promise(function (resolve) {
+    runState.pauseResolve = resolve;
+  });
+}
+
+/**
+ * Execute one apiCall attempt: resolve tokens, honor pause/stop, send (or
+ * dispatch), evaluate and save. Never rejects.
+ *
+ * Resolves with { aborted: true } when the run was stopped before or during the
+ * request (no LOG is produced for an aborted step), otherwise
+ * { ok, error?, fields } where `fields` are the masked LOG/display fields.
+ *
+ * @param {object} step - Compiled apiCall step (with _params/_taskPath)
+ * @param {number} currentIndex
+ * @param {boolean} announce - Emit STEP_STARTING (false on retry)
+ * @returns {Promise<object>}
+ */
+function runApiCallAttempt(step, currentIndex, announce) {
+  var secretNames = step.secretNames || [];
+  var maskStr = _ncFn('maskSecretsInString');
+  var resolution = resolveApiCallStep(step, step._params || {}, runState.contextStore);
+  var resolved = resolution.ok ? resolution.resolved : null;
+  var secretValues = collectApiCallSecretValues(resolved, secretNames);
+  var base = buildApiCallDisplayBase(step, resolved, secretValues);
+
+  // The request is "executing" from here so page-context traffic is attributed to it.
+  runState.executing = true;
+  function settle() {
+    runState.executing = false;
+    runState.lastExecutedIndex = currentIndex;
+  }
+
+  if (announce) {
+    var startMsg = { type: 'STEP_STARTING', stepIndex: currentIndex, action: 'apiCall' };
+    Object.keys(base).forEach(function (k) { startMsg[k] = base[k]; });
+    if (step._taskPath) startMsg.taskPath = step._taskPath;
+    if (step._condDepth != null) startMsg.taskDepth = (step._taskPath ? step._taskPath.length : 0) + step._condDepth;
+    safeSendMessage(startMsg);
+  }
+
+  function failure(errorText, response) {
+    var masked = maskStr ? maskStr(errorText, secretValues) : String(errorText);
+    var fields = {};
+    Object.keys(base).forEach(function (k) { fields[k] = base[k]; });
+    var res = response || {};
+    if (res.ok && res.status !== undefined && res.status !== null) {
+      fields.statusCode = res.status;
+      fields.statusText = res.statusText || '';
+    }
+    fields.elapsedMs = Math.max(0, Math.round(res.elapsedMs || 0));
+    fields.outcome = 'fail';
+    attachApiCallBody(fields, res, secretNames);
+    return { ok: false, error: masked.slice(0, API_CALL_ERROR_MAX_CHARS), fields: fields };
+  }
+
+  if (!resolution.ok) {
+    settle();
+    return Promise.resolve(failure(resolution.error, null));
+  }
+
+  return waitWhileApiCallPaused().then(function () {
+    // Never send while paused or once stopped.
+    if (runState.stopRequested) return { aborted: true };
+
+    var sending = step.pageContext
+      ? dispatchApiCallToPage(resolved, resolved.timeoutMs, currentIndex)
+      : sendApiCallFromBackground(resolved, resolved.timeoutMs);
+
+    return sending.then(function (response) {
+      if (runState.stopRequested || (response && response.aborted)) return { aborted: true };
+
+      var outcome = saveApiCallResult(step, response, runState.contextStore, function (message) {
+        emitApiCallInfo(message);
+      });
+      if (!outcome.ok) return failure(outcome.error || 'apiCall failed', outcome.response || response);
+
+      var fields = {};
+      Object.keys(base).forEach(function (k) { fields[k] = base[k]; });
+      fields.statusCode = response.status;
+      fields.statusText = response.statusText || '';
+      fields.elapsedMs = Math.max(0, Math.round(response.elapsedMs || 0));
+      fields.outcome = 'pass';
+      attachApiCallBody(fields, response, secretNames);
+      var savedKey = step.saveKey || step.saveStatusKey;
+      if (savedKey) {
+        fields.contextKey = savedKey;
+        fields.savedValue = secretNames.indexOf(savedKey) !== -1
+          ? '***'
+          : runState.contextStore[savedKey];
+      }
+      return { ok: true, fields: fields };
+    });
+  }).then(function (result) {
+    settle();
+    return result;
+  }, function (err) {
+    settle();
+    return failure((err && err.message) || 'apiCall failed', null);
+  });
+}
+
+/**
+ * Attach the truncated (10,000 chars) and masked response body to the fields.
+ */
+function attachApiCallBody(fields, response, secretNames) {
+  if (!response || response.responseBody === undefined || response.responseBody === null) return;
+  var text = String(response.responseBody);
+  var maskBody = _ncFn('maskApiCallBody');
+  if (secretNames.length > 0 && maskBody) {
+    try {
+      text = JSON.stringify(maskBody(JSON.parse(text), secretNames));
+    } catch (e) { /* not JSON: shown as received */ }
+  }
+  var truncate = _ncFn('truncateApiCallDisplayBody');
+  var t = truncate ? truncate(text) : { text: text.slice(0, 10000), truncated: text.length > 10000 };
+  fields.bodyPreview = t.text;
+  fields.bodyTruncated = t.truncated;
+}
+
+/** Copy the masked apiCall fields onto a message. */
+function mergeApiCallFields(msg, fields) {
+  Object.keys(fields).forEach(function (k) { msg[k] = fields[k]; });
+  return msg;
+}
+
+/**
+ * Record a masked apiCall result for persistence and, unless `silent`, emit
+ * exactly one LOG message for the step.
+ */
+function recordApiCallResult(currentIndex, step, ok, error, fields, silent) {
+  if (typeof currentIndex === 'number' && currentIndex >= 0) {
+    runState.lastExecutedIndex = currentIndex;
+  }
+  var logMsg = {
+    type: 'LOG',
+    stepIndex: currentIndex,
+    action: 'apiCall',
+    target: null,
+    value: null,
+    ok: !!ok
+  };
+  if (step._taskPath) logMsg.taskPath = step._taskPath;
+  if (step._condDepth != null) logMsg.taskDepth = (step._taskPath ? step._taskPath.length : 0) + step._condDepth;
+  if (error) logMsg.error = error;
+  mergeApiCallFields(logMsg, fields);
+
+  if (!runState.apiCallRecords) runState.apiCallRecords = [];
+  var rec = Object.assign({}, logMsg);
+  delete rec.type;
+  rec._secretNames = step.secretNames || [];
+  runState.apiCallRecords.push(rec);
+
+  if (!silent) safeSendMessage(logMsg);
+}
+
+/**
+ * Handle an apiCall step: apply the speed delay, emit one masked STEP_STARTING,
+ * resolve/send/evaluate/save, emit one LOG, then advance or run the shared
+ * retry/skip/halt failure handling.
+ *
+ * @param {object} step - Compiled apiCall step
+ * @param {number} currentIndex
+ * @returns {Promise}
+ */
+function handleApiCallStep(step, currentIndex) {
+  return applySpeedDelay(runState.config.executionSpeed).then(function () {
+    if (runState.stopRequested) return finishRun();
+
+    // Do not start (or send) while paused; resumes as soon as continue is received.
+    return waitWhileApiCallPaused().then(function () {
+      if (runState.stopRequested) return finishRun();
+
+      return runApiCallAttempt(step, currentIndex, true).then(function (result) {
+        if (result.aborted || runState.stopRequested) return finishRun();
+
+        var ok = !!result.ok;
+        if (ok) { runState.passCount++; } else { runState.failCount++; }
+
+        recordApiCallResult(currentIndex, step, ok, result.error, result.fields, false);
+
+        if (!ok) {
+          if (runState.config.allowRetryOnFailure || runState.config.allowContinueOnFailure) {
+            runState.awaitingAction = true;
+            runState.failedStepIndex = currentIndex;
+            safeSendMessage({
+              type: 'STEP_FAILED_AWAITING_ACTION',
+              stepIndex: currentIndex,
+              action: 'apiCall',
+              target: null,
+              value: null,
+              error: result.error || 'Step failed'
+            });
+            return;
+          }
+          detachNetworkCapture();
+          teardownTabTracker();
+          unlockTab();
+          runState.running = false;
+          emitSummary('RUN_COMPLETE', currentIndex + 1, runState.passCount, runState.failCount);
+          return;
+        }
+
+        runState.stepIndex++;
+        return new Promise(function (resolve) { setTimeout(resolve, 0); }).then(function () {
+          return runStepLoop();
+        });
+      });
+    });
   });
 }
 
@@ -2902,9 +3756,21 @@ function handleRetryStep(msg) {
   var currentIndex = runState.failedStepIndex;
   var step = runState.steps[currentIndex];
 
-  sendStepToRuntime(step, currentIndex).then(function (result) {
+  var isApiCallRetry = step.action === 'apiCall';
+  var retryExecution = isApiCallRetry
+    ? runApiCallAttempt(step, currentIndex, false)
+    : sendStepToRuntime(step, currentIndex);
+
+  retryExecution.then(function (result) {
+    // A stop during an in-flight apiCall retry ends the run as stopped.
+    if (isApiCallRetry && result && result.aborted) return finishRun();
+
     var ok = result && result.ok;
     var error = result && result.error;
+
+    if (isApiCallRetry && result && result.fields) {
+      recordApiCallResult(currentIndex, step, !!ok, error, result.fields, true);
+    }
 
     if (ok) {
       runState.awaitingAction = false;
@@ -2919,6 +3785,7 @@ function handleRetryStep(msg) {
         ok: true,
         retryAttempt: runState.retryAttempt
       };
+      if (isApiCallRetry && result.fields) mergeApiCallFields(logMsg, result.fields);
       safeSendMessage(logMsg);
 
       runState.retryAttempt = 0;
@@ -2927,13 +3794,15 @@ function handleRetryStep(msg) {
       setTimeout(function () { runStepLoop(); }, 0);
     } else {
       // Re-emit STEP_FAILED_AWAITING_ACTION — keep run alive for unlimited retries
-      safeSendMessage({
+      var failedUpdateMsg = {
         type: 'UPDATE_LOG_ENTRY',
         stepIndex: currentIndex,
         ok: false,
         retryAttempt: runState.retryAttempt,
         error: error || 'Retry failed'
-      });
+      };
+      if (isApiCallRetry && result && result.fields) mergeApiCallFields(failedUpdateMsg, result.fields);
+      safeSendMessage(failedUpdateMsg);
 
       safeSendMessage({
         type: 'STEP_FAILED_AWAITING_ACTION',
@@ -2997,7 +3866,7 @@ function buildRunResultsRecord(wasStopped) {
     summary.stopped = true;
   }
 
-  return {
+  var record = {
     runId: generateUUID(),
     hostname: hostname,
     specId: specId,
@@ -3008,6 +3877,28 @@ function buildRunResultsRecord(wasStopped) {
     // Unmasked, byte-for-byte captured requests (Req 11.4).
     capturedRequests: getCapturedRequests()
   };
+
+  // apiCall results are persisted masked only (Req 7.3): headers and error text
+  // pass through the shared masking helpers again so no real secret reaches storage.
+  var apiRecords = runState.apiCallRecords || [];
+  if (apiRecords.length > 0) {
+    record.apiCalls = apiRecords.map(maskApiCallRecordForPersistence);
+  }
+  return record;
+}
+
+/**
+ * Re-apply masking to a masked apiCall record before persistence (idempotent).
+ * @param {object} rec
+ * @returns {object}
+ */
+function maskApiCallRecordForPersistence(rec) {
+  var out = Object.assign({}, rec);
+  var secretNames = rec._secretNames || [];
+  var maskHeaders = _ncFn('maskApiCallHeaders');
+  if (out.headers && maskHeaders) out.headers = maskHeaders(out.headers, secretNames);
+  delete out._secretNames;
+  return out;
 }
 
 // Grace window (ms) after the last step completes: capture stays attached so
@@ -3774,7 +4665,7 @@ function handleMessage(message, sender, sendResponse) {
       handleSkipStep(message);
       break;
     case 'GET_CONTEXT':
-      safeSendMessage({ type: 'CONTEXT_STATE', store: runState.contextStore || {} });
+      safeSendMessage({ type: 'CONTEXT_STATE', store: runState.contextStore || {}, savedKeys: Object.keys(runState.contextStore || {}) });
       break;
     case 'RUNTIME_READY':
       // If a tab switch is pending and the sender matches the expected tab, complete the switch
@@ -4041,6 +4932,16 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     generateRandom: generateRandom,
     resolveValue: resolveValue,
+    resolveApiCallStep: resolveApiCallStep,
+    buildApiCallRequestInit: buildApiCallRequestInit,
+    sendApiCallFromBackground: sendApiCallFromBackground,
+    dispatchApiCallToPage: dispatchApiCallToPage,
+    evaluateApiCallOutcome: evaluateApiCallOutcome,
+    saveApiCallResult: saveApiCallResult,
+    handleApiCallStep: handleApiCallStep,
+    runApiCallAttempt: runApiCallAttempt,
+    handleAssertThatStep: handleAssertThatStep,
+    collectApiCallSecretValues: collectApiCallSecretValues,
     resolveTestData: resolveTestData,
     sendMessageToLockedTab: sendMessageToLockedTab,
     resolveCrossDataReferences: resolveCrossDataReferences,

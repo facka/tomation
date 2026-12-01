@@ -7,7 +7,7 @@ Library summary:
 - Elements can be scoped with `.childOf(parentElement)`
 - Elements support relative DOM navigation with `.navigate(path)`
 - Matcher factories: `innerTextIs`, `innerTextContains`, `classIncludes`, `placeholderIs`, `nameIs`, `typeIs`, `idIs`, `valueIs`, `ariaLabel`, `roleIs`, `titleIs`, `hrefContains`, `isDisabled`, `isNthElement`, `dataAttr`, `closestLabelIs`
-- Actions: `Click`, `Type`, `TypePassword`, `Select`, `AssertExists`, `AssertNotExists`, `AssertHasText`, `AssertRequest`, `Navigate`, `Wait`, `WaitFor`, `WaitForGone`, `Manual`, `Upload`, `PressKey`, `Press`
+- Actions: `Click`, `Type`, `TypePassword`, `Select`, `AssertExists`, `AssertNotExists`, `AssertHasText`, `AssertThat`, `AssertRequest`, `Navigate`, `Wait`, `WaitFor`, `WaitForGone`, `Manual`, `Upload`, `PressKey`, `Press`
 - Save actions: `SaveText`, `SaveAttribute`, `SaveValue`, `Save`
 - Press key shortcuts: `PressUp`, `PressDown`, `PressLeft`, `PressRight`, `PressTab`, `PressEnter`, `PressEsc`, `PressSpace`
 - Date helpers: `today`, `tomorrow`, `yesterday`, `nextWeek`, `lastWeek`, `nextMonth`, `lastMonth`, `firstDateOfMonth`, `lastDateOfMonth`
@@ -21,7 +21,7 @@ Library summary:
 - Template strings with `${}` are evaluated at runtime for dynamic values
 - Context values are referenced with `{{ctx.keyName}}` syntax in any step that accepts a string
 
-Key APIs: Task(fn).as('label'), Test, Automation, Click, Type, TypePassword, Select, Upload, Press, PressKey, PressUp, PressDown, PressLeft, PressRight, PressTab, PressEnter, PressEsc, PressSpace, SaveText, SaveAttribute, SaveValue, Save, Navigate, Wait, WaitFor, WaitForGone, Manual, AssertExists, AssertNotExists, AssertHasText, AssertRequest, is, Element, innerTextIs, innerTextContains, idIs, classIncludes, placeholderIs, nameIs, typeIs, valueIs, ariaLabel, roleIs, titleIs, hrefContains, isDisabled, isNthElement, dataAttr, closestLabelIs, today, tomorrow, yesterday, nextWeek, lastWeek, nextMonth, lastMonth, firstDateOfMonth, lastDateOfMonth, Data, Fake
+Key APIs: Task(fn).as('label'), Test, Automation, Click, Type, TypePassword, Select, Upload, Press, PressKey, PressUp, PressDown, PressLeft, PressRight, PressTab, PressEnter, PressEsc, PressSpace, SaveText, SaveAttribute, SaveValue, Save, Navigate, Wait, WaitFor, WaitForGone, Manual, AssertExists, AssertNotExists, AssertHasText, AssertThat, AssertRequest, is, Element, innerTextIs, innerTextContains, idIs, classIncludes, placeholderIs, nameIs, typeIs, valueIs, ariaLabel, roleIs, titleIs, hrefContains, isDisabled, isNthElement, dataAttr, closestLabelIs, today, tomorrow, yesterday, nextWeek, lastWeek, nextMonth, lastMonth, firstDateOfMonth, lastDateOfMonth, Data, Fake
 
 Rules:
 - **CRITICAL: Only use functions exported by `@tomationjs/dsl`**. The DSL is NOT general-purpose TypeScript — it is a structured DSL that compiles to JSON. Arbitrary TypeScript/JavaScript code (loops, conditionals, console.log, fetch, DOM manipulation, async/await, try/catch, etc.) will be silently ignored after compilation. Only DSL-provided functions (actions, assertions, element builders, tasks, tests, automations) produce executable steps.
@@ -97,7 +97,8 @@ const content = is.SPAN.childOf(container).where(innerTextIs('Header')).navigate
 | `AssertExists` | `AssertExists(element)` | Assert element is present in DOM |
 | `AssertNotExists` | `AssertNotExists(element)` | Assert element is NOT in DOM |
 | `AssertHasText` | `AssertHasText(element, text)` | Assert element contains text |
-| `AssertRequest` | `AssertRequest(url?).method(m).query(q).jsonBody(b).status(s)` | Assert a network request was (or was not) made — see Network Request Assertions below |
+| `AssertThat` | `AssertThat(actual).isEqual(expected)` | Assert a resolved string value equals an expected string — values may contain `{{ctx.*}}`, `{{data.*}}`, or task parameter tokens |
+| `ApiCall` | `ApiCall(url).method(m).headers(h).jsonBody(b).status(s).save(key, path?)` | Send one HTTP request from the extension — see API Calls below |
 | `Navigate` | `Navigate(url)` | Navigate to a URL |
 | `Wait` | `Wait(ms)` | Wait for a specified time in milliseconds |
 | `WaitFor` | `WaitFor(element)` | Wait until element appears in DOM |
@@ -130,6 +131,51 @@ PressKey('F5')                       // F5 (refresh)
 PressKey('ArrowDown')                // Down arrow
 Press('Tab', { shift: true }).in(el) // Shift+Tab on a specific element
 ```
+
+---
+
+## AssertThat — String Equality Assertion
+
+`AssertThat(actual).isEqual(expected)` asserts that a resolved string value equals an expected string. Both `actual` and `expected` may be plain strings or strings containing `{{ctx.*}}`, `{{data.*}}`, or `{{paramName}}` tokens. This is the natural companion to `ApiCall.save(...)` and `.saveStatus(...)` for verifying values saved to context.
+
+```ts
+import { Test, ApiCall, AssertThat } from '@tomationjs/dsl'
+
+Test('API returns correct status code', () => {
+  ApiCall('https://api.example.com/users/123')
+    .method('GET')
+    .status(200)
+    .saveStatus('responseCode')
+
+  // Verify the saved status code equals '200'
+  AssertThat('{{ctx.responseCode}}').isEqual('200')
+})
+
+Test('Saved context value matches expected value', () => {
+  ApiCall('https://api.example.com/data')
+    .jsonBody({ id: 42 })
+    .save('userId', 'data.id')
+
+  // Compare saved value against dynamic expected value
+  AssertThat('{{ctx.userId}}').isEqual('42')
+})
+```
+
+| Argument | Type | Required | Description |
+|----------|------|----------|-------------|
+| `AssertThat(actual)` | `string` | Required | The string to assert. May be a plain string literal or contain `{{ctx.*}}`, `{{data.*}}`, or `{{paramName}}` tokens. Must be non-empty. |
+| `.isEqual(expected)` | `string` | Required | The expected string value. May be a plain string literal or contain `{{ctx.*}}`, `{{data.*}}`, or `{{paramName}}` tokens. Must be non-empty. |
+
+**Token resolution** — Both `actual` and `expected` are resolved at runtime:
+- `{{ctx.key}}` → value saved earlier in the test run
+- `{{data.path.to.value}}` → value from a data template
+- `{{paramName}}` → task or automation parameter value
+
+**Failure behavior** — The step fails if:
+- A token cannot be resolved (missing context key, data path, or parameter)
+- The resolved strings do not match exactly (case-sensitive, no trimming)
+
+The error message contains both the resolved actual and resolved expected values for debugging.
 
 ---
 
@@ -180,6 +226,67 @@ Test('No delete is triggered on load', () => {
 Notes:
 - Trigger the request first (e.g. with `Click`), then `Wait` briefly so the response is captured before asserting.
 - Captured requests are shown inline in the run log beneath the step that fired them, with a per-step count; each entry expands to show URL, query, and request/response bodies.
+
+---
+
+## API Calls
+
+`ApiCall(url)` performs one HTTP request as a step, e.g. to set up or verify backend state. Chain methods to configure it. Only the URL is required.
+
+```ts
+ApiCall(url)
+  .method('POST')
+  .headers({ Authorization: 'Bearer {{ctx.token}}' })
+  .jsonBody({ user: '{{data.user.email}}' })
+  .status(201)
+  .timeout(5000)
+  .secret('password')
+  .save('userId', 'data.id')
+  .saveStatus('createStatus')
+  .inPage()
+```
+
+| Argument / method | Type | Required | Description |
+|-------------------|------|----------|-------------|
+| `ApiCall(url)` | `string` | Required | Request URL. Must be non-empty. |
+| `.method(m)` | `'GET' \| 'POST' \| 'PUT' \| 'DELETE' \| 'PATCH'` | Optional | HTTP method, uppercase and case-sensitive. Default `'GET'`. |
+| `.headers(h)` | `Record<string, string>` | Optional | Request headers. |
+| `.jsonBody(b)` | JSON object or array | Optional | JSON body. Sends `Content-Type: application/json` unless a `Content-Type` header is set. Not allowed with GET or with `.rawBody`. |
+| `.rawBody(s)` | `string` | Optional | Raw body string. Not allowed with GET or with `.jsonBody`. |
+| `.status(s)` | `number \| '1xx'..'5xx' \| { min, max } \| Array<number \| 'Nxx'>` | Optional | Expected status. Codes are 100–599; a list holds 1–20 entries. |
+| `.timeout(ms)` | `number` | Optional | Integer 1–600000 ms. Default 30000. |
+| `.secret(...names)` | `string[]` | Optional | Extra names to mask (see Secret masking). |
+| `.save(key, jsonPath?)` | `string, string?` | Optional | Save the response body (or the value at `jsonPath` in a JSON body) to `{{ctx.key}}`. Values over 1,048,576 characters are truncated. |
+| `.saveStatus(key)` | `string` | Optional | Save the status code as a decimal string to `{{ctx.key}}`. |
+| `.inPage()` | none | Optional | Send the request from the page instead of the background. |
+
+`{{data.*}}`, `{{ctx.*}}` and `{{paramName}}` tokens are resolved in the URL, header values and body (string values at any depth; object keys are not resolved).
+
+### Execution context
+
+- **Background_Context** (default): the background worker sends the request. It is not a page request, so `AssertRequest` cannot see it.
+- **Page_Context** (`.inPage()`): the content script sends the request inside the page, so the page's cookies, session and CORS rules apply. These are ordinary page requests, so `AssertRequest` can see them.
+
+### Success and failure
+
+- Success: with no `.status(...)`, the status is 200–299. With `.status(...)`, the step passes only if the status matches it (the 200–299 default is not applied).
+- Failure: status mismatch, network failure, timeout (default 30000 ms), unresolved token (`{{ctx.*}}`, `{{data.*}}` or parameter), or save failure (`.save(key, jsonPath)` with a body that is not valid JSON or a path that does not exist; the context key is left unchanged).
+- A failed step follows the normal retry/skip/halt handling.
+
+### Secret masking
+
+Secret values are replaced with `***` in `LOG` messages, `STEP_STARTING` messages and persisted run records. The real values are still sent in the request.
+
+- Headers masked by default (case-insensitive): `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie`, `X-API-Key`, `X-Auth-Token`, plus every name given to `.secret(...)`.
+- JSON body fields whose name equals a `.secret(...)` name are masked at any depth, matched by exact case.
+
+```ts
+ApiCall(`${API}/login`)
+  .method('POST')
+  .jsonBody({ user: 'ana', password: '{{ctx.pass}}' })
+  .secret('password')
+  .save('token', 'token')
+```
 ---
 
 ## Save Actions Reference

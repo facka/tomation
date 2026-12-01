@@ -463,6 +463,19 @@ function statusMatches(criterion, status) {
   if (criterion.kind === 'range') {
     return s >= Number(criterion.min) && s <= Number(criterion.max);
   }
+  if (criterion.kind === 'list') {
+    // list → any item matches; item is an integer 100-599 or an `Nxx` class string (ApiCall Req 4.3)
+    var items = Array.isArray(criterion.items) ? criterion.items : [];
+    for (var i = 0; i < items.length; i++) {
+      var item = items[i];
+      if (typeof item === 'number') {
+        if (s === item) return true;
+      } else if (typeof item === 'string' && /^[1-5]xx$/i.test(item)) {
+        if (Math.floor(s / 100) === Number(item.charAt(0))) return true;
+      }
+    }
+    return false;
+  }
   return false;
 }
 
@@ -599,6 +612,169 @@ function evaluateAssertRequest(step, captured) {
   return { ok: n >= 1, matchCount: n, message: n >= 1 ? undefined : failMsg(s, n) };
 }
 
+// ---------------------------------------------------------------------------
+// ApiCall pure helpers (status evaluation, masking, truncation)
+// ---------------------------------------------------------------------------
+
+var API_CALL_MASK = '***';                       // Masked_Value (Req 7.1)
+var API_CALL_DISPLAY_BODY_CHARS = 10000;         // Req 6.9
+var API_CALL_SAVED_VALUE_CHARS = 1048576;        // Req 5.8
+var API_CALL_SENSITIVE_HEADERS = [               // Sensitive_Header defaults (Req 7.4)
+  'authorization', 'proxy-authorization', 'cookie', 'set-cookie', 'x-api-key', 'x-auth-token'
+];
+
+/**
+ * Evaluate a response status against an ApiCall Expected_Status (Req 4.1, 4.2).
+ * When `expected` is undefined the default success range 200-299 applies.
+ *
+ * @param {number|null} status
+ * @param {object} [expected] - StatusCriterion { kind: exact|range|list, ... }
+ * @returns {boolean}
+ */
+function evaluateApiCallStatus(status, expected) {
+  if (expected === undefined) {
+    if (status == null) return false;
+    var s = Number(status);
+    return s >= 200 && s <= 299;
+  }
+  return statusMatches(expected, status);
+}
+
+/**
+ * Whether a header/field name is sensitive for the step (case-insensitive).
+ * @param {string} name
+ * @param {string[]} [secretNames]
+ * @returns {boolean}
+ */
+function isSensitiveHeaderName(name, secretNames) {
+  var lower = String(name == null ? '' : name).toLowerCase();
+  if (API_CALL_SENSITIVE_HEADERS.indexOf(lower) !== -1) return true;
+  var names = secretNames || [];
+  for (var i = 0; i < names.length; i++) {
+    if (String(names[i]).toLowerCase() === lower) return true;
+  }
+  return false;
+}
+
+/**
+ * Mask a header value for display (Req 7.1, 7.4, 7.5, 7.11).
+ * Sensitive header (default list or secretNames, case-insensitive):
+ *   non-empty value → '***'; empty/absent value → undefined (omit from display).
+ * Non-sensitive header: value returned unchanged.
+ *
+ * @param {string} name - header name
+ * @param {*} value - header value
+ * @param {string[]} [secretNames]
+ * @returns {*} masked value, or undefined when the entry must be omitted
+ */
+function maskApiCallValue(name, value, secretNames) {
+  if (!isSensitiveHeaderName(name, secretNames)) return value;
+  if (value == null || value === '') return undefined;
+  return API_CALL_MASK;
+}
+
+/**
+ * Mask a JSON body for display (Req 7.6, 7.11). Every object field whose name
+ * equals a secret name (case-sensitive, exact) at any depth, including inside
+ * arrays, gets '***'; empty/absent secret values are omitted. Returns a new
+ * value; the input is never mutated.
+ *
+ * @param {*} body - JSON-serializable value
+ * @param {string[]} [secretNames]
+ * @returns {*}
+ */
+function maskApiCallBody(body, secretNames) {
+  var names = secretNames || [];
+  if (Array.isArray(body)) {
+    var arr = [];
+    for (var i = 0; i < body.length; i++) arr.push(maskApiCallBody(body[i], names));
+    return arr;
+  }
+  if (body !== null && typeof body === 'object') {
+    var out = {};
+    for (var key in body) {
+      if (!Object.prototype.hasOwnProperty.call(body, key)) continue;
+      var val = body[key];
+      if (names.indexOf(key) !== -1) {
+        if (val == null || val === '') continue; // omit empty/absent (Req 7.11)
+        out[key] = API_CALL_MASK;
+      } else {
+        out[key] = maskApiCallBody(val, names);
+      }
+    }
+    return out;
+  }
+  return body;
+}
+
+/**
+ * Mask a header map for display: sensitive values become '***', empty/absent
+ * sensitive entries are omitted, other headers are unchanged.
+ *
+ * @param {Object<string,string>} headers
+ * @param {string[]} [secretNames]
+ * @returns {Object<string,string>}
+ */
+function maskApiCallHeaders(headers, secretNames) {
+  var out = {};
+  var h = headers || {};
+  for (var name in h) {
+    if (!Object.prototype.hasOwnProperty.call(h, name)) continue;
+    var masked = maskApiCallValue(name, h[name], secretNames);
+    if (masked !== undefined) out[name] = masked;
+  }
+  return out;
+}
+
+/**
+ * Replace every occurrence of each known secret value in an error string with
+ * '***' (Req 7.8). Empty values are ignored; longer values are replaced first
+ * so a value containing another is fully masked.
+ *
+ * @param {string} message
+ * @param {Array<string>} secretValues
+ * @returns {string}
+ */
+function maskSecretsInString(message, secretValues) {
+  var str = message == null ? '' : String(message);
+  var values = [];
+  var src = secretValues || [];
+  for (var i = 0; i < src.length; i++) {
+    if (src[i] != null && src[i] !== '') values.push(String(src[i]));
+  }
+  values.sort(function (a, b) { return b.length - a.length; });
+  for (var j = 0; j < values.length; j++) {
+    str = str.split(values[j]).join(API_CALL_MASK);
+  }
+  return str;
+}
+
+/**
+ * Truncate a response body for display to 10,000 characters (Req 6.9).
+ * @param {string} body
+ * @returns {{ text: string, truncated: boolean }}
+ */
+function truncateApiCallDisplayBody(body) {
+  var str = body == null ? '' : String(body);
+  if (str.length > API_CALL_DISPLAY_BODY_CHARS) {
+    return { text: str.slice(0, API_CALL_DISPLAY_BODY_CHARS), truncated: true };
+  }
+  return { text: str, truncated: false };
+}
+
+/**
+ * Truncate a value to be saved to 1,048,576 characters (Req 5.8).
+ * @param {string} value
+ * @returns {{ value: string, truncated: boolean }}
+ */
+function truncateApiCallSavedValue(value) {
+  var str = value == null ? '' : String(value);
+  if (str.length > API_CALL_SAVED_VALUE_CHARS) {
+    return { value: str.slice(0, API_CALL_SAVED_VALUE_CHARS), truncated: true };
+  }
+  return { value: str, truncated: false };
+}
+
 // Export for use by background.js and for testing (background test-hook convention).
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
@@ -623,6 +799,14 @@ if (typeof module !== 'undefined' && module.exports) {
     validateMatcher: validateMatcher,
     describeMatcher: describeMatcher,
     failMsg: failMsg,
-    evaluateAssertRequest: evaluateAssertRequest
+    evaluateAssertRequest: evaluateAssertRequest,
+    evaluateApiCallStatus: evaluateApiCallStatus,
+    isSensitiveHeaderName: isSensitiveHeaderName,
+    maskApiCallValue: maskApiCallValue,
+    maskApiCallHeaders: maskApiCallHeaders,
+    maskApiCallBody: maskApiCallBody,
+    maskSecretsInString: maskSecretsInString,
+    truncateApiCallDisplayBody: truncateApiCallDisplayBody,
+    truncateApiCallSavedValue: truncateApiCallSavedValue
   };
 }

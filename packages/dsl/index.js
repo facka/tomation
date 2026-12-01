@@ -349,6 +349,17 @@ function Select(value) {
   };
 }
 
+function AssertThat(actual) {
+  return {
+    __step: true,
+    action: 'assertThat',
+    actual: actual,
+    isEqual: function(expected) {
+      return { __step: true, action: 'assertThat', actual: actual, expected: expected };
+    }
+  };
+}
+
 function AssertExists(element) {
   return { __step: true, action: 'assertExists', target: element };
 }
@@ -405,6 +416,67 @@ function AssertRequest(url) {
     notMade: function () { expectation.kind = 'notMade'; return builder; }, // Req 7.3
     times: function (n) { expectation.kind = 'count'; expectation.count = n; return builder; } // Req 8.1
   };
+  return builder;
+}
+
+/**
+ * ApiCall — fluent builder that performs an HTTP request as a test step.
+ * The builder is the step descriptor. Because `.method()` is a chain function, the
+ * `method` property is a function whose valueOf()/toString() return the current HTTP
+ * method string, and toJSON() returns a plain descriptor with `method` as a string.
+ * @param {string} url - request URL
+ * @returns {object} chainable ApiCall builder descriptor
+ */
+function ApiCall(url) {
+  var currentMethod = 'GET';
+  var builder = {
+    __step: true,
+    action: 'apiCall',
+    url: url,
+    pageContext: false
+  };
+
+  var methodFn = function (m) { currentMethod = m; return builder; };
+  methodFn.valueOf = function () { return currentMethod; };
+  methodFn.toString = function () { return currentMethod; };
+  builder.method = methodFn;
+
+  // Optional descriptor fields. Several share names with chain methods (headers,
+  // jsonBody, rawBody, status), so values live here and are exposed through toJSON().
+  var optional = {};
+
+  builder.headers = function (obj) { optional.headers = obj; return builder; };
+  builder.jsonBody = function (obj) { optional.jsonBody = obj; return builder; };
+  builder.rawBody = function (str) { optional.rawBody = String(str); return builder; };
+  builder.status = function (s) { optional.status = s; return builder; };
+  builder.timeout = function (ms) { optional.timeoutMs = ms; return builder; };
+  builder.secret = function () {
+    optional.secretNames = Array.prototype.slice.call(arguments).map(String);
+    return builder;
+  };
+  builder.save = function (key, jsonPath) {
+    optional.saveKey = key;
+    if (jsonPath !== undefined) optional.saveJsonPath = jsonPath;
+    return builder;
+  };
+  builder.saveStatus = function (key) { optional.saveStatusKey = key; return builder; };
+  builder.inPage = function () { builder.pageContext = true; return builder; };
+
+  // Plain-data view of the step descriptor (non-enumerable to keep the builder clean).
+  Object.defineProperty(builder, 'toJSON', {
+    enumerable: false,
+    value: function () {
+      var out = {
+        __step: true,
+        action: 'apiCall',
+        method: currentMethod,
+        url: builder.url,
+        pageContext: builder.pageContext
+      };
+      Object.keys(optional).forEach(function (k) { out[k] = optional[k]; });
+      return out;
+    }
+  });
   return builder;
 }
 
@@ -692,10 +764,12 @@ module.exports = {
   Type: Type,
   TypePassword: TypePassword,
   Select: Select,
+  AssertThat: AssertThat,
   AssertExists: AssertExists,
   AssertNotExists: AssertNotExists,
   AssertHasText: AssertHasText,
   AssertRequest: AssertRequest,
+  ApiCall: ApiCall,
   Navigate: Navigate,
   Wait: Wait,
   WaitFor: WaitFor,

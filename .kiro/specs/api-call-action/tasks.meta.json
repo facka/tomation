@@ -1,0 +1,212 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Add the `ApiCall(url)` fluent builder to `packages/dsl/index.js` and its types to `packages/dsl/index.d.ts`": [
+      {
+        "executionId": "afd7c59e-6304-415d-b3f4-a3e4ae109e18",
+        "chatSessionId": "sess_41ea6358-7fce-493a-98a3-4b7f6109ed40",
+        "timestamp": 1795786428370
+      },
+      {
+        "executionId": "afd7c59e-6304-415d-b3f4-a3e4ae109e18",
+        "chatSessionId": "sess_41ea6358-7fce-493a-98a3-4b7f6109ed40",
+        "timestamp": 1795786483893
+      }
+    ],
+    "1. DSL builder": [
+      {
+        "executionId": "afd7c59e-6304-415d-b3f4-a3e4ae109e18",
+        "chatSessionId": "sess_41ea6358-7fce-493a-98a3-4b7f6109ed40",
+        "timestamp": 1795786484043
+      }
+    ],
+    "2.1 Implement `extractApiCallStep` in `packages/compiler/src/parser.js`": [
+      {
+        "executionId": "66da8378-7a65-44b4-8bfd-eeabf39754d8",
+        "chatSessionId": "sess_6dbe78b3-53d6-47ad-bfc3-efeb1994c6cf",
+        "timestamp": 1795788669224
+      },
+      {
+        "executionId": "66da8378-7a65-44b4-8bfd-eeabf39754d8",
+        "chatSessionId": "sess_6dbe78b3-53d6-47ad-bfc3-efeb1994c6cf",
+        "timestamp": 1795788765334
+      }
+    ],
+    "2.2 Register `apiCall` in `KNOWN_ACTIONS` in `packages/compiler/src/validator.js`": [
+      {
+        "executionId": "66da8378-7a65-44b4-8bfd-eeabf39754d8",
+        "chatSessionId": "sess_6dbe78b3-53d6-47ad-bfc3-efeb1994c6cf",
+        "timestamp": 1795788766138
+      }
+    ],
+    "2.4 Create `packages/compiler/src/printer.js` with `printApiCallStep`": [
+      {
+        "executionId": "66da8378-7a65-44b4-8bfd-eeabf39754d8",
+        "chatSessionId": "sess_6dbe78b3-53d6-47ad-bfc3-efeb1994c6cf",
+        "timestamp": 1795788766640
+      }
+    ],
+    "2. Compiler: parser, validator and printer": [
+      {
+        "executionId": "66da8378-7a65-44b4-8bfd-eeabf39754d8",
+        "chatSessionId": "sess_6dbe78b3-53d6-47ad-bfc3-efeb1994c6cf",
+        "timestamp": 1795788766835
+      }
+    ],
+    "4.1 Add pure helpers to `packages/extension/src/networkCapture.js`": [
+      {
+        "executionId": "19c01a27-576d-496b-977b-e8a45d6cd45d",
+        "chatSessionId": "sess_7847d82a-a7bd-477a-9572-0fe0b5faea35",
+        "timestamp": 1795794256243
+      },
+      {
+        "executionId": "19c01a27-576d-496b-977b-e8a45d6cd45d",
+        "chatSessionId": "sess_7847d82a-a7bd-477a-9572-0fe0b5faea35",
+        "timestamp": 1795794313383
+      }
+    ],
+    "4. Shared pure helpers": [
+      {
+        "executionId": "19c01a27-576d-496b-977b-e8a45d6cd45d",
+        "chatSessionId": "sess_7847d82a-a7bd-477a-9572-0fe0b5faea35",
+        "timestamp": 1795794313506
+      }
+    ],
+    "5.3 Add the `apiCall` branch and `performPageFetch` to `packages/extension/src/runtime.js`": [
+      {
+        "executionId": "84123980-bf91-49e6-b621-1a961fd743b9",
+        "chatSessionId": "sess_388d95d6-47df-47f1-95bb-4e3945df10a7",
+        "timestamp": 1796039412777
+      },
+      {
+        "executionId": "84123980-bf91-49e6-b621-1a961fd743b9",
+        "chatSessionId": "sess_388d95d6-47df-47f1-95bb-4e3945df10a7",
+        "timestamp": 1796039456779
+      }
+    ],
+    "5.1 Implement `resolveApiCallStep` in `packages/extension/src/background.js`": [
+      {
+        "executionId": "84123980-bf91-49e6-b621-1a961fd743b9",
+        "chatSessionId": "sess_388d95d6-47df-47f1-95bb-4e3945df10a7",
+        "timestamp": 1796039460957
+      },
+      {
+        "executionId": "84123980-bf91-49e6-b621-1a961fd743b9",
+        "chatSessionId": "sess_388d95d6-47df-47f1-95bb-4e3945df10a7",
+        "timestamp": 1796039506941
+      }
+    ],
+    "5.4 Implement request sending, outcome evaluation and result saving in `background.js`": [
+      {
+        "executionId": "84123980-bf91-49e6-b621-1a961fd743b9",
+        "chatSessionId": "sess_388d95d6-47df-47f1-95bb-4e3945df10a7",
+        "timestamp": 1796039702691
+      },
+      {
+        "executionId": "84123980-bf91-49e6-b621-1a961fd743b9",
+        "chatSessionId": "sess_388d95d6-47df-47f1-95bb-4e3945df10a7",
+        "timestamp": 1796039808819
+      }
+    ],
+    "5.5 Wire `handleApiCallStep` into `runStepLoop` and build the messages in `background.js`": [
+      {
+        "executionId": "84123980-bf91-49e6-b621-1a961fd743b9",
+        "chatSessionId": "sess_388d95d6-47df-47f1-95bb-4e3945df10a7",
+        "timestamp": 1796039808650
+      },
+      {
+        "executionId": "84123980-bf91-49e6-b621-1a961fd743b9",
+        "chatSessionId": "sess_388d95d6-47df-47f1-95bb-4e3945df10a7",
+        "timestamp": 1796039988753
+      }
+    ],
+    "5. Background worker and content script": [
+      {
+        "executionId": "84123980-bf91-49e6-b621-1a961fd743b9",
+        "chatSessionId": "sess_388d95d6-47df-47f1-95bb-4e3945df10a7",
+        "timestamp": 1796039988869
+      }
+    ],
+    "7.1 Extend panel types and store in `packages/extension/panel-vue`": [
+      {
+        "executionId": "973cc8a4-4c1a-4347-8dc1-5b99771ba6da",
+        "chatSessionId": "sess_2007120e-7f54-428c-8b02-9570e0be1c4f",
+        "timestamp": 1796044678828
+      },
+      {
+        "executionId": "973cc8a4-4c1a-4347-8dc1-5b99771ba6da",
+        "chatSessionId": "sess_2007120e-7f54-428c-8b02-9570e0be1c4f",
+        "timestamp": 1796044882212
+      }
+    ],
+    "7.2 Add the `isApiCall` branch to `LogEntry.vue`": [
+      {
+        "executionId": "973cc8a4-4c1a-4347-8dc1-5b99771ba6da",
+        "chatSessionId": "sess_2007120e-7f54-428c-8b02-9570e0be1c4f",
+        "timestamp": 1796044886581
+      },
+      {
+        "executionId": "973cc8a4-4c1a-4347-8dc1-5b99771ba6da",
+        "chatSessionId": "sess_2007120e-7f54-428c-8b02-9570e0be1c4f",
+        "timestamp": 1796044913323
+      }
+    ],
+    "7. Panel rendering": [
+      {
+        "executionId": "973cc8a4-4c1a-4347-8dc1-5b99771ba6da",
+        "chatSessionId": "sess_2007120e-7f54-428c-8b02-9570e0be1c4f",
+        "timestamp": 1796044913518
+      }
+    ],
+    "8.1 Add `ApiCall` diagnostics in `packages/vscode-extension/src/server`": [
+      {
+        "executionId": "a5f127fa-60c9-4943-be18-db3d0bf7290a",
+        "chatSessionId": "sess_f5a63516-c892-4d35-84d2-54773afb1792",
+        "timestamp": 1796050111587
+      },
+      {
+        "executionId": "a5f127fa-60c9-4943-be18-db3d0bf7290a",
+        "chatSessionId": "sess_f5a63516-c892-4d35-84d2-54773afb1792",
+        "timestamp": 1796050299635
+      }
+    ],
+    "8. VS Code diagnostics": [
+      {
+        "executionId": "a5f127fa-60c9-4943-be18-db3d0bf7290a",
+        "chatSessionId": "sess_f5a63516-c892-4d35-84d2-54773afb1792",
+        "timestamp": 1796050299835
+      }
+    ],
+    "9.1 Document `ApiCall` in the playground `docs.html`, `README.md` and `tomation-ai.md`": [
+      {
+        "executionId": "dba13413-2f82-4c01-8edb-f8500491e250",
+        "chatSessionId": "sess_151059db-0d39-409f-89d5-0f2d4f9899ee",
+        "timestamp": 1796050595637
+      },
+      {
+        "executionId": "dba13413-2f82-4c01-8edb-f8500491e250",
+        "chatSessionId": "sess_151059db-0d39-409f-89d5-0f2d4f9899ee",
+        "timestamp": 1796054227875
+      }
+    ],
+    "9.2 Add playground example tests under `examples/playground-tests`": [
+      {
+        "executionId": "dba13413-2f82-4c01-8edb-f8500491e250",
+        "chatSessionId": "sess_151059db-0d39-409f-89d5-0f2d4f9899ee",
+        "timestamp": 1796050595852
+      },
+      {
+        "executionId": "25324721-628a-425d-bbb3-6574750e5020",
+        "chatSessionId": "sess_151059db-0d39-409f-89d5-0f2d4f9899ee",
+        "timestamp": 1796090608943
+      }
+    ],
+    "9. Documentation and playground examples": [
+      {
+        "executionId": "25324721-628a-425d-bbb3-6574750e5020",
+        "chatSessionId": "sess_151059db-0d39-409f-89d5-0f2d4f9899ee",
+        "timestamp": 1796090609116
+      }
+    ]
+  }
+}
