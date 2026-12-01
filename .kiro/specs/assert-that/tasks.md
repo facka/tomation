@@ -111,18 +111,18 @@ Implementation is in JavaScript (and TypeScript for the panel and VS Code extens
     - **Property 15: VS Code diagnostics exactly mirror the compiler's validation errors**
     - **Validates: Requirements 7.2, 7.3, 7.4**
 
-- [ ] 8. Documentation and playground example updates
-  - [ ] 8.1 Document `AssertThat` in the playground `docs.html`, `README.md`, and `tomation-ai.md`
+- [x] 8. Documentation and playground example updates
+  - [x] 8.1 Document `AssertThat` in the playground `docs.html`, `README.md`, and `tomation-ai.md`
     - In each: fluent form `AssertThat(actual).isEqual(expected)`, description of each argument (what values are accepted, that both may be plain strings or token-containing strings), typical usage after `ApiCall.save(...)` and `.saveStatus(...)`
     - _Requirements: 7.1_
 
-  - [ ] 8.2 Update `examples/playground-tests/tests/api-call-save.test.ts` to use `AssertThat`
+  - [x] 8.2 Update `examples/playground-tests/tests/api-call-save.test.ts` to use `AssertThat`
     - In the `ApiCall save` test: after saving `postId`, add `AssertThat('{{ctx.postId}}').isEqual('1')` to verify the saved value
     - In the `ApiCall saveStatus` test: after saving `statusCode`, add `AssertThat('{{ctx.statusCode}}').isEqual('200')` to verify the saved status code
     - Both tests must compile without errors (verify with `tomation compile`)
     - _Requirements: 7.5_
 
-  - [ ] 8.3 Update `examples/playground-tests/tests/api-call-in-page.test.ts` to use `AssertThat`
+  - [x] 8.3 Update `examples/playground-tests/tests/api-call-in-page.test.ts` to use `AssertThat`
     - After saving `firstPostId`, add `AssertThat('{{ctx.firstPostId}}').isEqual('1')` to verify the saved value
     - The test must compile without errors (verify with `tomation compile`)
     - _Requirements: 7.5_

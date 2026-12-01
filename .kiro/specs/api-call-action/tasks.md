@@ -165,12 +165,12 @@ Implementation is in JavaScript (and TypeScript for the panel and VS Code extens
     - **Property 36: VS Code diagnostics exactly mirror the compiler's own validation errors**
     - **Validates: Requirements 9.2, 9.3, 9.4, 9.5, 9.6**
 
-- [ ] 9. Documentation and playground examples
-  - [ ] 9.1 Document `ApiCall` in the playground `docs.html`, `README.md` and `tomation-ai.md`
+- [x] 9. Documentation and playground examples
+  - [x] 9.1 Document `ApiCall` in the playground `docs.html`, `README.md` and `tomation-ai.md`
     - In each: fluent form, every argument and chained method with type and required or optional, Background_Context vs Page_Context, page-context requests visible to `AssertRequest`, success and failure rules, secret masking and the outputs it covers
     - _Requirements: 9.1_
 
-  - [ ] 9.2 Add playground example tests under `examples/playground-tests`
+  - [x] 9.2 Add playground example tests under `examples/playground-tests`
     - One test using `ApiCall(...).save(...)` followed by a later step that references `{{ctx.*}}`
     - One test using `.inPage()`
     - Both must compile without errors (verify with `tomation compile`)

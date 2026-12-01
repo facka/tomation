@@ -176,6 +176,37 @@
         "chatSessionId": "sess_f5a63516-c892-4d35-84d2-54773afb1792",
         "timestamp": 1796050299835
       }
+    ],
+    "9.1 Document `ApiCall` in the playground `docs.html`, `README.md` and `tomation-ai.md`": [
+      {
+        "executionId": "dba13413-2f82-4c01-8edb-f8500491e250",
+        "chatSessionId": "sess_151059db-0d39-409f-89d5-0f2d4f9899ee",
+        "timestamp": 1796050595637
+      },
+      {
+        "executionId": "dba13413-2f82-4c01-8edb-f8500491e250",
+        "chatSessionId": "sess_151059db-0d39-409f-89d5-0f2d4f9899ee",
+        "timestamp": 1796054227875
+      }
+    ],
+    "9.2 Add playground example tests under `examples/playground-tests`": [
+      {
+        "executionId": "dba13413-2f82-4c01-8edb-f8500491e250",
+        "chatSessionId": "sess_151059db-0d39-409f-89d5-0f2d4f9899ee",
+        "timestamp": 1796050595852
+      },
+      {
+        "executionId": "25324721-628a-425d-bbb3-6574750e5020",
+        "chatSessionId": "sess_151059db-0d39-409f-89d5-0f2d4f9899ee",
+        "timestamp": 1796090608943
+      }
+    ],
+    "9. Documentation and playground examples": [
+      {
+        "executionId": "25324721-628a-425d-bbb3-6574750e5020",
+        "chatSessionId": "sess_151059db-0d39-409f-89d5-0f2d4f9899ee",
+        "timestamp": 1796090609116
+      }
     ]
   }
 }

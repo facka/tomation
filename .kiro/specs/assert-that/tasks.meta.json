@@ -112,6 +112,49 @@
         "chatSessionId": "sess_a666ce20-0d45-420d-9494-1944e0be76c7",
         "timestamp": 1796131614508
       }
+    ],
+    "8.1 Document `AssertThat` in the playground `docs.html`, `README.md`, and `tomation-ai.md`": [
+      {
+        "executionId": "80547277-2025-4f85-83ea-4479297d7bb6",
+        "chatSessionId": "sess_830b0137-995f-4a11-b56e-1620062ceec3",
+        "timestamp": 1796131825260
+      },
+      {
+        "executionId": "80547277-2025-4f85-83ea-4479297d7bb6",
+        "chatSessionId": "sess_830b0137-995f-4a11-b56e-1620062ceec3",
+        "timestamp": 1796132582923
+      }
+    ],
+    "8.2 Update `examples/playground-tests/tests/api-call-save.test.ts` to use `AssertThat`": [
+      {
+        "executionId": "80547277-2025-4f85-83ea-4479297d7bb6",
+        "chatSessionId": "sess_830b0137-995f-4a11-b56e-1620062ceec3",
+        "timestamp": 1796131825406
+      },
+      {
+        "executionId": "80547277-2025-4f85-83ea-4479297d7bb6",
+        "chatSessionId": "sess_830b0137-995f-4a11-b56e-1620062ceec3",
+        "timestamp": 1796132583228
+      }
+    ],
+    "8.3 Update `examples/playground-tests/tests/api-call-in-page.test.ts` to use `AssertThat`": [
+      {
+        "executionId": "80547277-2025-4f85-83ea-4479297d7bb6",
+        "chatSessionId": "sess_830b0137-995f-4a11-b56e-1620062ceec3",
+        "timestamp": 1796131825543
+      },
+      {
+        "executionId": "80547277-2025-4f85-83ea-4479297d7bb6",
+        "chatSessionId": "sess_830b0137-995f-4a11-b56e-1620062ceec3",
+        "timestamp": 1796132583497
+      }
+    ],
+    "8. Documentation and playground example updates": [
+      {
+        "executionId": "80547277-2025-4f85-83ea-4479297d7bb6",
+        "chatSessionId": "sess_830b0137-995f-4a11-b56e-1620062ceec3",
+        "timestamp": 1796132583661
+      }
     ]
   }
 }
