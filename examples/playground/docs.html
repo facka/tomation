@@ -114,6 +114,17 @@
     .heading-anchor:hover {
       text-decoration: underline;
     }
+
+    body.docs-search-open {
+      overflow: hidden;
+    }
+
+    mark.search-match {
+      color: #a7f3d0;
+      background: rgba(16, 185, 129, 0.18);
+      border-radius: 0.2rem;
+      padding: 0 0.1rem;
+    }
   </style>
 </head>
 <body class="text-slate-100 antialiased">
@@ -282,7 +293,16 @@
 
   <!-- Content Area -->
   <main class="ml-0 md:ml-64 max-w-4xl px-6 py-10 sm:px-10">
-    <h1 class="text-3xl font-extrabold tracking-tight text-white sm:text-4xl mb-8">Tomation Documentation</h1>
+    <div class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <h1 class="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">Tomation Documentation</h1>
+      <button id="docs-search-trigger" type="button" class="inline-flex min-h-[44px] items-center justify-between gap-5 rounded-lg border border-slate-700 bg-slate-900/80 px-3 py-2 text-sm text-slate-300 shadow-sm transition hover:border-emerald-500/60 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400">
+        <span class="flex items-center gap-2">
+          <svg aria-hidden="true" class="h-4 w-4 text-slate-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-4-4"/></svg>
+          Search docs
+        </span>
+        <kbd class="rounded border border-slate-700 bg-slate-800 px-1.5 py-0.5 font-mono text-[11px] text-slate-400"><span id="docs-search-shortcut">⌘</span>K</kbd>
+      </button>
+    </div>
 
     <h2 id="get-started" class="text-2xl font-bold tracking-tight text-white mt-16 mb-4">Get Started &amp; Installation <a href="#get-started" class="heading-anchor">#</a></h2>
     <p class="text-slate-300 text-sm leading-relaxed mb-4">
@@ -1392,8 +1412,185 @@ export default {
     </p>
   </main>
 
+  <!-- Documentation Search -->
+  <div id="docs-search-modal" class="fixed inset-0 z-[100] hidden items-start justify-center bg-slate-950/75 px-4 pt-[12vh] backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="docs-search-title">
+    <div class="w-full max-w-2xl overflow-hidden rounded-xl border border-slate-700 bg-slate-900 shadow-2xl shadow-black/50">
+      <h2 id="docs-search-title" class="sr-only">Search documentation</h2>
+      <div class="flex items-center gap-3 border-b border-slate-700 px-4">
+        <svg aria-hidden="true" class="h-5 w-5 shrink-0 text-emerald-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-4-4"/></svg>
+        <input id="docs-search-input" type="search" autocomplete="off" placeholder="Search docs… (matches any word)" class="h-14 min-w-0 flex-1 bg-transparent text-base text-white placeholder:text-slate-500 focus:outline-none" aria-label="Search documentation; results match any query word">
+        <kbd class="hidden rounded border border-slate-700 px-1.5 py-0.5 font-mono text-xs text-slate-400 sm:inline">ESC</kbd>
+      </div>
+      <div id="docs-search-status" class="px-4 pt-3 text-xs text-slate-500" aria-live="polite">Type to search across all documentation sections.</div>
+      <div id="docs-search-results" class="code-scroll max-h-[60vh] overflow-y-auto px-3 pb-3" role="listbox" aria-label="Search results"></div>
+    </div>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/prism.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-typescript.min.js"></script>
+
+  <!-- Documentation Search Controller -->
+  <script>
+    (function initDocsSearch() {
+      var modal = document.getElementById('docs-search-modal');
+      var input = document.getElementById('docs-search-input');
+      var trigger = document.getElementById('docs-search-trigger');
+      var results = document.getElementById('docs-search-results');
+      var status = document.getElementById('docs-search-status');
+      var shortcut = document.getElementById('docs-search-shortcut');
+      var main = document.querySelector('main');
+      if (!modal || !input || !trigger || !results || !status || !main) return;
+
+      if (shortcut) shortcut.textContent = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
+
+      var entries = [];
+      var activeSection = { id: '', title: 'Documentation' };
+      var searchable = main.querySelectorAll('h2[id], h3[id], h4, p, li, tr, pre');
+      searchable.forEach(function(element, index) {
+        if (element.matches('h2[id], h3[id]')) {
+          activeSection = {
+            id: element.id,
+            title: element.textContent.replace(/#\s*$/, '').trim()
+          };
+        }
+
+        var text = element.textContent.replace(/\s+/g, ' ').trim();
+        if (!text) return;
+
+        if (!element.id) element.id = 'docs-search-result-' + index;
+        entries.push({
+          element: element,
+          text: text,
+          sectionId: activeSection.id,
+          sectionTitle: activeSection.title
+        });
+      });
+
+      function escapeRegExp(value) {
+        return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      }
+
+      function appendHighlightedText(container, text, terms) {
+        var escapedTerms = terms.map(escapeRegExp).filter(Boolean);
+        if (!escapedTerms.length) {
+          container.textContent = text;
+          return;
+        }
+
+        var matcher = new RegExp('(' + escapedTerms.join('|') + ')', 'ig');
+        var lastIndex = 0;
+        var match;
+        while ((match = matcher.exec(text)) !== null) {
+          container.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
+          var mark = document.createElement('mark');
+          mark.className = 'search-match';
+          mark.textContent = match[0];
+          container.appendChild(mark);
+          lastIndex = match.index + match[0].length;
+        }
+        container.appendChild(document.createTextNode(text.slice(lastIndex)));
+      }
+
+      function renderSearch(query) {
+        results.replaceChildren();
+        var terms = query.toLowerCase().split(/\s+/).map(function(term) {
+          return term.replace(/^[^\w]+|[^\w]+$/g, '');
+        }).filter(Boolean);
+
+        if (!terms.length) {
+          status.textContent = 'Type to search across all documentation sections.';
+          return;
+        }
+
+        var matches = entries.map(function(entry) {
+          var lowerText = entry.text.toLowerCase();
+          var matchedTerms = terms.filter(function(term) { return lowerText.includes(term); });
+          return matchedTerms.length ? { entry: entry, score: matchedTerms.length } : null;
+        }).filter(Boolean);
+
+        status.textContent = matches.length
+          ? matches.length + ' result' + (matches.length === 1 ? '' : 's') + ' · matching any query word'
+          : 'No results. Try a different word.';
+
+        var grouped = new Map();
+        matches.forEach(function(match) {
+          var key = match.entry.sectionId || 'documentation';
+          if (!grouped.has(key)) {
+            grouped.set(key, { title: match.entry.sectionTitle, items: [] });
+          }
+          grouped.get(key).items.push(match);
+        });
+
+        var groups = Array.from(grouped.values()).sort(function(a, b) {
+          var scoreA = Math.max.apply(null, a.items.map(function(item) { return item.score; }));
+          var scoreB = Math.max.apply(null, b.items.map(function(item) { return item.score; }));
+          return scoreB - scoreA;
+        });
+
+        groups.forEach(function(group) {
+          var section = document.createElement('section');
+          section.className = 'py-2';
+          var heading = document.createElement('h3');
+          heading.className = 'sticky top-0 rounded bg-slate-900/95 px-2 py-2 text-xs font-semibold uppercase tracking-wide text-emerald-300';
+          heading.textContent = group.title;
+          section.appendChild(heading);
+
+          group.items.sort(function(a, b) { return b.score - a.score; }).slice(0, 8).forEach(function(match) {
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'block w-full rounded-lg px-3 py-2 text-left text-sm text-slate-300 transition hover:bg-slate-800 focus:bg-slate-800 focus:outline-none';
+            button.setAttribute('role', 'option');
+            button.addEventListener('click', function() {
+              closeSearch();
+              if (match.entry.sectionId) {
+                history.replaceState(null, '', '#' + match.entry.sectionId);
+              }
+              match.entry.element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            });
+
+            var snippet = match.entry.text;
+            if (snippet.length > 200) snippet = snippet.slice(0, 197).trimEnd() + '…';
+            appendHighlightedText(button, snippet, terms);
+            section.appendChild(button);
+          });
+          results.appendChild(section);
+        });
+      }
+
+      function openSearch() {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        document.body.classList.add('docs-search-open');
+        renderSearch(input.value);
+        input.focus();
+        input.select();
+      }
+
+      function closeSearch() {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        document.body.classList.remove('docs-search-open');
+        trigger.focus();
+      }
+
+      trigger.addEventListener('click', openSearch);
+      input.addEventListener('input', function() { renderSearch(input.value); });
+      modal.addEventListener('click', function(event) {
+        if (event.target === modal) closeSearch();
+      });
+
+      document.addEventListener('keydown', function(event) {
+        if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+          event.preventDefault();
+          if (modal.classList.contains('hidden')) openSearch();
+          else input.focus();
+        }
+        if (event.key === 'Escape' && !modal.classList.contains('hidden')) {
+          closeSearch();
+        }
+      });
+    })();
+  </script>
 
   <!-- Main Nav Menu Toggle -->
   <script>
