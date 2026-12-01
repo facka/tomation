@@ -138,6 +138,7 @@ export type Step =
   | { action: "assertExists"; target: string }
   | { action: "assertNotExists"; target: string }
   | { action: "assertHasText"; target: string; value: string }
+  | { action: "assertThat"; actual: string; expected: string }
   | { action: "assertRequest"; matcher: RequestMatcher; expectation: RequestExpectation }
   | {
       action: "apiCall";
@@ -370,6 +371,14 @@ export declare function Select(value: string): { in(element: ElementDescriptor):
 export declare function AssertExists(element: ElementDescriptor): any;
 export declare function AssertNotExists(element: ElementDescriptor): any;
 export declare function AssertHasText(element: ElementDescriptor, text: string): any;
+
+// --- AssertThat ---
+
+export interface AssertThatBuilder {
+  isEqual(expected: string): any;
+}
+
+export declare function AssertThat(actual: string): AssertThatBuilder;
 export declare function Navigate(url: string): any;
 export declare function Wait(ms: number): any;
 export declare function WaitFor(element: ElementDescriptor): any;

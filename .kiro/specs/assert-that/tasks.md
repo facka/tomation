@@ -6,8 +6,8 @@ Implementation is in JavaScript (and TypeScript for the panel and VS Code extens
 
 ## Tasks
 
-- [ ] 1. DSL stub
-  - [ ] 1.1 Add the `AssertThat(actual)` stub to `packages/dsl/index.js` and its types to `packages/dsl/index.d.ts`
+- [x] 1. DSL stub
+  - [x] 1.1 Add the `AssertThat(actual)` stub to `packages/dsl/index.js` and its types to `packages/dsl/index.d.ts`
     - Export `AssertThat` function that returns an object with `isEqual(expected)` method; the method returns the final `{ __step: true, action: 'assertThat', actual, expected }` descriptor
     - Add `AssertThatBuilder` interface with `.isEqual(expected: string): any` to `index.d.ts`
     - Add `AssertThat(actual: string): AssertThatBuilder` function declaration to `index.d.ts`

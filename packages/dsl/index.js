@@ -349,6 +349,17 @@ function Select(value) {
   };
 }
 
+function AssertThat(actual) {
+  return {
+    __step: true,
+    action: 'assertThat',
+    actual: actual,
+    isEqual: function(expected) {
+      return { __step: true, action: 'assertThat', actual: actual, expected: expected };
+    }
+  };
+}
+
 function AssertExists(element) {
   return { __step: true, action: 'assertExists', target: element };
 }
@@ -753,6 +764,7 @@ module.exports = {
   Type: Type,
   TypePassword: TypePassword,
   Select: Select,
+  AssertThat: AssertThat,
   AssertExists: AssertExists,
   AssertNotExists: AssertNotExists,
   AssertHasText: AssertHasText,
