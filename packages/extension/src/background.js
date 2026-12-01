@@ -1011,6 +1011,17 @@ function expandStep(step, tasksMap, pageElements, params, taskPath, checkedPaths
     return [apiCallStep];
   }
 
+  // assertThat steps are resolved at execution time (resolveValue needs the
+  // live context store), so the compiled step is carried through unchanged,
+  // together with the task params needed to resolve {{paramName}} tokens.
+  if (step.action === 'assertThat') {
+    if (checkedPaths && !checkedPaths[sourcePath]) return [];
+    var assertThatStep = Object.assign({}, step);
+    assertThatStep._params = params || {};
+    assertThatStep._taskPath = taskPath;
+    return [assertThatStep];
+  }
+
   if (checkedPaths && !checkedPaths[sourcePath]) return [];
   var msg = buildStepMessage(step, pageElements, params);
   msg._taskPath = taskPath;
@@ -2352,6 +2363,12 @@ function buildLogMsg(stepIndex, step, ok, error, findTrace) {
     if (step.expectation) logMsg.expectation = step.expectation;
     if (step._matchCount != null) logMsg.matchCount = step._matchCount;
   }
+  // AssertThat resolved values: forward so the panel can render both sides
+  // of the comparison (Req 4.1, 4.2, 4.3).
+  if (step.action === 'assertThat') {
+    if (step._resolvedActual != null) logMsg.resolvedActual = step._resolvedActual;
+    if (step._resolvedExpected != null) logMsg.resolvedExpected = step._resolvedExpected;
+  }
   // Include context data for successful save steps
   if (ok && (step.action === 'saveText' || step.action === 'saveValue' ||
              step.action === 'saveAttribute' || step.action === 'saveExpression')) {
@@ -2463,6 +2480,12 @@ function emitStepPlan(resolvedSteps, originalSteps, tasksMap, checkedSteps) {
       entry.url = rs.url;
       entry.httpUrl = rs.url;
       entry.pageContext = !!rs.pageContext;
+    }
+    // assertThat: include the unresolved actual and expected so the panel can
+    // show the queued step before it executes (Req 4.4).
+    if (rs.action === 'assertThat') {
+      entry.actual = rs.actual;
+      entry.expected = rs.expected;
     }
     planSteps.push(entry);
   }
@@ -2860,6 +2883,12 @@ function runStepLoop() {
       return handleApiCallStep(step, currentIndex);
     }
 
+    // Handle assertThat steps entirely in the background (no DOM, no content script)
+    if (step.action === 'assertThat') {
+      safeSendMessage({ type: 'STEP_STARTING', stepIndex: currentIndex, action: 'assertThat' });
+      return handleAssertThatStep(step, currentIndex);
+    }
+
     // Handle saveExpression steps entirely in the background (no message sent to runtime)
     if (step.action === 'saveExpression') {
       var resolvedValue = resolveValue(step.value, {}, runState.contextStore);
@@ -3078,6 +3107,144 @@ function runStepLoop() {
     });
     }); // end waitForTabSwitch.then
   });
+}
+
+/**
+ * Handle an assertThat step entirely in the background (no DOM, no content script).
+ * Resolves both actual and expected values, compares with exact string equality,
+ * and emits LOG before advancing or entering the retry/skip/halt path.
+ *
+ * @param {object} step - Compiled assertThat step { action, actual, expected, _params, _taskPath }
+ * @param {number} currentIndex - The current step index
+ * @returns {Promise}
+ */
+function handleAssertThatStep(step, currentIndex) {
+  var params = step._params || {};
+
+  // Defensive guard: fail immediately if actual or expected is missing or empty.
+  var missing = [];
+  if (!step.actual || typeof step.actual !== 'string' || step.actual === '') missing.push('actual');
+  if (!step.expected || typeof step.expected !== 'string' || step.expected === '') missing.push('expected');
+  if (missing.length > 0) {
+    var guardError = 'assertThat step is missing required field(s): ' + missing.join(', ');
+    emitLog(currentIndex, step, false, guardError);
+    runState.failCount++;
+    if (runState.config.allowRetryOnFailure || runState.config.allowContinueOnFailure) {
+      runState.awaitingAction = true;
+      runState.failedStepIndex = currentIndex;
+      safeSendMessage({
+        type: 'STEP_FAILED_AWAITING_ACTION',
+        stepIndex: currentIndex,
+        action: step.action,
+        target: null,
+        value: null,
+        error: guardError
+      });
+      return Promise.resolve();
+    }
+    detachNetworkCapture();
+    teardownTabTracker();
+    unlockTab();
+    runState.running = false;
+    emitSummary('RUN_COMPLETE', currentIndex + 1, runState.passCount, runState.failCount);
+    return Promise.resolve();
+  }
+
+  // Resolve actual value
+  var resolvedActual = resolveValue(step.actual, params, runState.contextStore, true);
+  if (resolvedActual && typeof resolvedActual === 'object') {
+    var actualError = resolvedActual.__ctxError || resolvedActual.__dataError || resolvedActual.__paramError || 'Token resolution failed';
+    emitLog(currentIndex, step, false, actualError);
+    runState.failCount++;
+    if (runState.config.allowRetryOnFailure || runState.config.allowContinueOnFailure) {
+      runState.awaitingAction = true;
+      runState.failedStepIndex = currentIndex;
+      safeSendMessage({
+        type: 'STEP_FAILED_AWAITING_ACTION',
+        stepIndex: currentIndex,
+        action: step.action,
+        target: null,
+        value: null,
+        error: actualError
+      });
+      return Promise.resolve();
+    }
+    detachNetworkCapture();
+    teardownTabTracker();
+    unlockTab();
+    runState.running = false;
+    emitSummary('RUN_COMPLETE', currentIndex + 1, runState.passCount, runState.failCount);
+    return Promise.resolve();
+  }
+
+  // Resolve expected value
+  var resolvedExpected = resolveValue(step.expected, params, runState.contextStore, true);
+  if (resolvedExpected && typeof resolvedExpected === 'object') {
+    var expectedError = resolvedExpected.__ctxError || resolvedExpected.__dataError || resolvedExpected.__paramError || 'Token resolution failed';
+    emitLog(currentIndex, step, false, expectedError);
+    runState.failCount++;
+    if (runState.config.allowRetryOnFailure || runState.config.allowContinueOnFailure) {
+      runState.awaitingAction = true;
+      runState.failedStepIndex = currentIndex;
+      safeSendMessage({
+        type: 'STEP_FAILED_AWAITING_ACTION',
+        stepIndex: currentIndex,
+        action: step.action,
+        target: null,
+        value: null,
+        error: expectedError
+      });
+      return Promise.resolve();
+    }
+    detachNetworkCapture();
+    teardownTabTracker();
+    unlockTab();
+    runState.running = false;
+    emitSummary('RUN_COMPLETE', currentIndex + 1, runState.passCount, runState.failCount);
+    return Promise.resolve();
+  }
+
+  // Exact string comparison
+  var passed = resolvedActual === resolvedExpected;
+
+  // Stash resolved values on the step so buildLogMsg can forward them to the panel.
+  step._resolvedActual = resolvedActual;
+  step._resolvedExpected = resolvedExpected;
+
+  if (passed) {
+    emitLog(currentIndex, step, true);
+    runState.passCount++;
+    runState.stepIndex++;
+    return new Promise(function (resolve) { setTimeout(resolve, 0); }).then(function () {
+      return runStepLoop();
+    });
+  }
+
+  // Failure path
+  var failError = 'AssertThat failed: actual "' + resolvedActual + '" does not equal expected "' + resolvedExpected + '"';
+  emitLog(currentIndex, step, false, failError);
+  runState.failCount++;
+
+  if (runState.config.allowRetryOnFailure || runState.config.allowContinueOnFailure) {
+    runState.awaitingAction = true;
+    runState.failedStepIndex = currentIndex;
+    safeSendMessage({
+      type: 'STEP_FAILED_AWAITING_ACTION',
+      stepIndex: currentIndex,
+      action: step.action,
+      target: null,
+      value: null,
+      error: failError
+    });
+    return Promise.resolve();
+  }
+
+  detachNetworkCapture();
+  teardownTabTracker();
+  unlockTab();
+  runState.running = false;
+  emitSummary('RUN_COMPLETE', currentIndex + 1, runState.passCount, runState.failCount);
+  return Promise.resolve();
 }
 
 var API_CALL_ERROR_MAX_CHARS = 500;
@@ -4773,6 +4940,7 @@ if (typeof module !== 'undefined' && module.exports) {
     saveApiCallResult: saveApiCallResult,
     handleApiCallStep: handleApiCallStep,
     runApiCallAttempt: runApiCallAttempt,
+    handleAssertThatStep: handleAssertThatStep,
     collectApiCallSecretValues: collectApiCallSecretValues,
     resolveTestData: resolveTestData,
     sendMessageToLockedTab: sendMessageToLockedTab,

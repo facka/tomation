@@ -51,8 +51,8 @@ Implementation is in JavaScript (and TypeScript for the panel and VS Code extens
 - [ ] 3. Checkpoint — Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 4. Background worker branch
-  - [ ] 4.1 Add the `assertThat` branch and `handleAssertThatStep` to `packages/extension/src/background.js`
+- [x] 4. Background worker branch
+  - [x] 4.1 Add the `assertThat` branch and `handleAssertThatStep` to `packages/extension/src/background.js`
     - Add `if (step.action === 'assertThat')` branch in `runStepLoop` alongside the other non-DOM branches (`apiCall`, `navigate`, `wait`, `manual`)
     - Emit exactly one `STEP_STARTING` message (index, action) before any resolution or comparison
     - Defensive guard: if `step.actual` or `step.expected` is missing or empty, fail immediately with a message naming each missing field — no comparison performed
