@@ -83,13 +83,13 @@ Implementation is in JavaScript (and TypeScript for the panel and VS Code extens
 - [ ] 5. Checkpoint — Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 6. Panel rendering
-  - [ ] 6.1 Extend panel types and store in `packages/extension/panel-vue`
+- [x] 6. Panel rendering
+  - [x] 6.1 Extend panel types and store in `packages/extension/panel-vue`
     - Add `resolvedActual: string` and `resolvedExpected: string` to the `LOG`/`STEP_STARTING` message unions in `types/messages.ts` and `types/store.ts`
     - Copy the two new fields through `setStepPlan` and `setStepStatus` in `store/index.ts`, following the `matcher`/`expectation` pattern used for `assertRequest`
     - _Requirements: 4.1, 4.4_
 
-  - [ ] 6.2 Add the `isAssertThat` branch to `LogEntry.vue`
+  - [x] 6.2 Add the `isAssertThat` branch to `LogEntry.vue`
     - Render `"<resolvedActual>" = "<resolvedExpected>"` for a passing row
     - Render the same layout with a failure colour class for a failing row, visually distinguishing the mismatch from a passing row
     - Nest the row under its task and conditional parents using the existing task path and depth fields

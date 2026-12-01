@@ -129,6 +129,10 @@ export interface LogEntry {
   // Set by apiCall (and save steps) when a value is stored in the context.
   contextKey?: string;
   savedValue?: unknown;
+  // Present on assertThat steps: the resolved actual and expected values (Req 4.1).
+  // On STEP_PLAN they carry the unresolved declared strings (Req 4.4).
+  resolvedActual?: string;
+  resolvedExpected?: string;
 }
 
 /**

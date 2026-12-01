@@ -238,6 +238,10 @@ const assertRequestObserved = computed(() =>
   props.entry.matchCount != null ? String(props.entry.matchCount) : null,
 );
 
+// --- AssertThat metadata ---
+
+const isAssertThat = computed(() => props.entry.action === 'assertThat');
+
 // --- ApiCall metadata ---
 
 const isApiCall = computed(() => props.entry.action === 'apiCall');
@@ -472,6 +476,15 @@ onBeforeUnmount(() => {
       <span v-if="assertRequestObserved !== null" class="ar-observed">(observed {{ assertRequestObserved }})</span>
     </template>
 
+    <!-- AssertThat: 'Assert That "<resolvedActual>" = "<resolvedExpected>"'.
+         Indentation under task/conditional parents comes from taskDepth via indentStyle. -->
+    <template v-else-if="isAssertThat">
+      <span class="step-action">Assert That</span>
+      <span class="at-value" :class="entry.status === 'fail' ? 'at-fail' : ''">"{{ entry.resolvedActual }}"</span>
+      <span class="at-eq">=</span>
+      <span class="at-value" :class="entry.status === 'fail' ? 'at-fail' : ''">"{{ entry.resolvedExpected }}"</span>
+    </template>
+
     <!-- ApiCall: 'Api Call GET "…/posts/1" → 200 OK' or 'Api Call GET "…" → <error>'.
          Indentation under task/conditional parents comes from taskDepth via indentStyle. -->
     <template v-else-if="isApiCall">
@@ -540,7 +553,7 @@ onBeforeUnmount(() => {
       <span v-if="entry.retryAttempt" class="attempt-badge" :class="attemptBadgeClass">
         Attempt {{ entry.retryAttempt }}
       </span>
-      <span v-if="entry.error && !isApiCall" class="error-text">{{ entry.error }}</span>
+      <span v-if="entry.error && !isApiCall && !isAssertThat" class="error-text">{{ entry.error }}</span>
     </template>
 
     <template v-if="entry.status === 'skipped'">
@@ -751,6 +764,24 @@ onBeforeUnmount(() => {
   color: var(--text-secondary, #aaa);
   white-space: pre;
   overflow-x: auto;
+}
+
+/* --- AssertThat layout --- */
+.at-value {
+  margin-left: 6px;
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  color: var(--text-secondary, #aaa);
+}
+
+.at-value.at-fail {
+  color: var(--error, #ef4444);
+}
+
+.at-eq {
+  margin-left: 6px;
+  font-size: 11px;
+  color: var(--text-muted, #888);
 }
 
 /* --- AssertRequest sentence layout --- */
