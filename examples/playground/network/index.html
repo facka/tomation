@@ -35,39 +35,9 @@
   </style>
 </head>
 <body class="min-h-full text-slate-100 antialiased">
-  <nav aria-label="Main navigation" class="sticky top-0 z-40 flex items-center justify-between border-b border-slate-700/70 bg-slate-900/80 px-4 py-3 backdrop-blur sm:px-6 lg:px-8">
-    <a href="../index.html" class="flex items-center gap-2 rounded-md">
-      <svg role="img" aria-label="Tomation logo" width="28" height="28" viewBox="0 0 28 28" xmlns="http://www.w3.org/2000/svg">
-        <rect width="28" height="28" rx="6" fill="#6B46C1"/>
-        <text x="14" y="20" text-anchor="middle" fill="white" font-family="Sora, sans-serif" font-size="16" font-weight="700">T</text>
-      </svg>
-      <span class="font-bold text-white">Tomation</span>
-    </a>
-    <div class="hidden items-center gap-4 sm:flex">
-      <a href="../docs.html" class="min-h-[44px] flex items-center justify-center text-sm font-medium text-slate-300 transition hover:text-emerald-300">Docs</a>
-      <a href="../playground.html" class="min-h-[44px] flex items-center justify-center text-sm font-medium text-slate-300 transition hover:text-emerald-300">Examples</a>
-    </div>
-    <button id="nav-menu-btn" aria-label="Open menu" aria-expanded="false" class="sm:hidden inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md text-slate-300 transition hover:text-emerald-300">
-      <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
-      </svg>
-    </button>
-  </nav>
+  <div class="contents" data-vue-navbar="main" data-base="../" data-current="network"></div>
 
-  <div id="nav-mobile-menu" class="hidden sm:hidden border-b border-slate-700/70 bg-slate-900/95 backdrop-blur px-4 py-3 space-y-2">
-    <a href="../docs.html" class="block rounded-md px-3 py-2 text-sm font-medium text-slate-300 hover:text-emerald-300 hover:bg-slate-800/50">Docs</a>
-    <a href="../playground.html" class="block rounded-md px-3 py-2 text-sm font-medium text-slate-300 hover:text-emerald-300 hover:bg-slate-800/50">Examples</a>
-  </div>
-
-  <nav aria-label="Examples navigation" class="sticky top-[60px] z-30 flex items-center gap-1 border-b border-slate-700/70 bg-slate-900/80 px-4 py-2 backdrop-blur sm:px-6 lg:px-8">
-    <a href="../playground.html" class="min-h-[44px] flex items-center px-3 text-sm font-medium text-slate-400 hover:text-slate-200 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950">Playground</a>
-    <a href="../login/index.html" class="min-h-[44px] flex items-center px-3 text-sm font-medium text-slate-400 hover:text-slate-200 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950">Login</a>
-    <a href="../todo/index.html" class="min-h-[44px] flex items-center px-3 text-sm font-medium text-slate-400 hover:text-slate-200 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950">Todo</a>
-    <a href="../navigation/index.html" class="min-h-[44px] flex items-center px-3 text-sm font-medium text-slate-400 hover:text-slate-200 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950">Navigation</a>
-    <a href="../user-form/index.html" class="min-h-[44px] flex items-center px-3 text-sm font-medium text-slate-400 hover:text-slate-200 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950">User Form</a>
-    <a href="../tables/index.html" class="min-h-[44px] flex items-center px-3 text-sm font-medium text-slate-400 hover:text-slate-200 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950">Orders Table</a>
-    <a href="index.html" class="min-h-[44px] flex items-center px-3 text-sm font-medium text-slate-400 hover:text-slate-200 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950">Network</a>
-  </nav>
+  <div class="contents" data-vue-navbar="examples" data-base="../" data-current="network"></div>
 
   <main class="mx-auto min-h-[calc(100dvh-130px)] w-full max-w-7xl px-5 py-8 lg:py-10">
     <div class="mb-4 flex rounded-xl border border-slate-700 bg-slate-900/80 p-1 lg:hidden" role="tablist" aria-label="Playground view mode">
@@ -302,17 +272,5 @@
   </script>
   <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/prism.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-typescript.min.js"></script>
-  <script>
-    (function() {
-      var btn = document.getElementById('nav-menu-btn');
-      var menu = document.getElementById('nav-mobile-menu');
-      if (!btn || !menu) return;
-      btn.addEventListener('click', function() {
-        var isOpen = !menu.classList.contains('hidden');
-        menu.classList.toggle('hidden');
-        btn.setAttribute('aria-expanded', isOpen ? 'false' : 'true');
-      });
-    })();
-  </script>
 </body>
 </html>

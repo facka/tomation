@@ -29,8 +29,8 @@ var SHARED_FILES = [
   'src/networkCapture.js'
 ];
 
-// Playground directories to copy
-var PLAYGROUND_DIRS = ['login', 'todo', 'navigation', 'user-form', 'network'];
+// Vite-built playground pages and Vue navbar assets
+var PLAYGROUND_BUILD = path.join(ROOT, '../../examples/playground/dist');
 
 // ---------------------------------------------------------------------------
 // Manifest templates
@@ -169,14 +169,13 @@ function buildTarget(target) {
     copyFile(path.join(ROOT, file), path.join(targetDir, file));
   }
 
-  // Copy playground
-  for (var j = 0; j < PLAYGROUND_DIRS.length; j++) {
-    var pgDir = PLAYGROUND_DIRS[j];
-    var src = path.join(ROOT, 'playground', pgDir);
-    if (fs.existsSync(src)) {
-      copyDir(src, path.join(targetDir, 'playground', pgDir));
-    }
+  // Copy the Vite build so the pages share the bundled Vue navbar.
+  if (!fs.existsSync(path.join(PLAYGROUND_BUILD, 'index.html'))) {
+    console.error('Playground build output not found: ' + PLAYGROUND_BUILD);
+    console.error('Run "npm run build:playground" from the repository root first.');
+    process.exit(1);
   }
+  copyDir(PLAYGROUND_BUILD, path.join(targetDir, 'playground'));
 
   // Copy icons (create placeholder if not exists)
   var iconsDir = path.join(ROOT, 'icons');
