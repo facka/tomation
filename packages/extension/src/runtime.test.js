@@ -292,6 +292,52 @@ test('findElementWithParent: finds child scoped to parent', async function () {
   assert.equal(result.element.id, 'child');
 });
 
+test('findElementWithParent: resolves component root and all of its ancestors', async function () {
+  setupDOM('<html><body>' +
+    '<section class="root"><div class="component"><div class="inner"><button>Decoy</button></div></div></section>' +
+    '<section class="root" id="correct"><div class="component"><div class="inner"><button>Target</button></div></div></section>' +
+    '</body></html>');
+  global.chrome = {};
+  var buildStepMessage = require('./background.js').buildStepMessage;
+  var elements = {
+    outer: { tag: 'section', where: { id: 'correct' } },
+    root: { tag: 'div', where: { classIncludes: 'component' }, childOf: 'outer' },
+    inner: { tag: 'div', where: { classIncludes: 'inner' }, scopeRoot: 'root' },
+    button: { tag: 'button', where: {}, childOf: 'inner' },
+    direct: { tag: 'button', where: {}, scopeRoot: 'inner' }
+  };
+  var find = window.eval('findElementWithParent');
+  for (var target of ['button', 'direct']) {
+    var message = buildStepMessage({ action: 'assertNotExists', target: target }, elements, {});
+    assert.deepEqual(message.parentChain.map(function (entry) { return entry.key; }), ['outer', 'root', 'inner']);
+    var result = await find(message);
+    assert.equal(result.ok, true);
+    assert.equal(result.element.textContent, 'Target');
+  }
+  elements.direct.where = { textIs: 'Decoy' };
+  var absentMessage = buildStepMessage({ action: 'assertNotExists', target: 'direct' }, elements, {});
+  var absent = await find(absentMessage);
+  assert.equal(absent.ok, false);
+  assert.equal(absent.findTrace.scope, 'scope-root');
+  assert.equal(absent.findTrace.parent.key, 'inner');
+});
+
+test('findElementWithParent: missing component root in the parent scope fails immediately', async function () {
+  setupDOM('<html><body><div class="component"></div><section id="correct"></section></body></html>');
+  global.chrome = {};
+  var buildStepMessage = require('./background.js').buildStepMessage;
+  var elements = {
+    outer: { tag: 'section', where: { id: 'correct' } },
+    root: { tag: 'div', where: { classIncludes: 'component' }, childOf: 'outer' },
+    target: { tag: 'button', where: {}, scopeRoot: 'root' }
+  };
+  var message = buildStepMessage({ action: 'assertExists', target: 'target' }, elements, {});
+  var result = await window.eval('findElementWithParent')(message);
+  assert.equal(result.ok, false);
+  assert.equal(result.error, 'Component root element not found: target');
+  assert.equal(result.findTrace.parent.key, 'root');
+});
+
 test('findElementWithParent: returns error when element not found', async function () {
   setupDOM('<html><body></body></html>');
 

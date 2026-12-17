@@ -12,6 +12,7 @@ export interface PageElement {
   where?: Record<string, string>;
   xpath?: string;
   childOf?: string;
+  scopeRoot?: string;
   navigate?: NavigateStep[];
 }
 

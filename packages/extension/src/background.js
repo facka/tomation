@@ -1246,6 +1246,11 @@ function buildStepMessage(step, pageElements, params) {
         var scopeRootDescriptor = findParentDescriptor(descriptor.scopeRoot, pageElements);
         if (scopeRootKey && scopeRootDescriptor) {
           msg.scopeRoot = { key: scopeRootKey, descriptor: scopeRootDescriptor };
+          var rootChain = buildParentChain(descriptor.scopeRoot, pageElements);
+          if (rootChain.length > 1) {
+            rootChain[rootChain.length - 1].scopeRoot = true;
+            msg.parentChain = rootChain;
+          }
         }
       }
     }
@@ -1303,12 +1308,12 @@ function findParentKey(childOfRef, pageElements) {
 }
 
 /**
- * Resolve the full ancestor chain referenced by a childOf value, ordered
+ * Resolve the full ancestor chain referenced by a childOf or scopeRoot value, ordered
  * root -> immediate parent. Reuses findParentKey / findParentDescriptor for
  * each hop; stops on a missing ancestor (no key or no descriptor) or a cycle
  * (a key already seen), so the result is always finite.
  *
- * @param {string} childOfRef - The id value or element key referenced by childOf
+ * @param {string} childOfRef - The id value or element key referenced by the target
  * @param {object} pageElements - The spec's pageElements map
  * @returns {Array<{key: string, descriptor: object}>} - Ancestors ordered root -> immediate parent
  */
@@ -1316,13 +1321,17 @@ function buildParentChain(childOfRef, pageElements) {
   var chain = [];              // { key, descriptor }, immediate parent first
   var seen = {};
   var ref = childOfRef;
+  var isScopeRoot = false;
   while (ref) {
     var key = findParentKey(ref, pageElements);
     var descriptor = findParentDescriptor(ref, pageElements);
     if (!key || !descriptor || seen[key]) break;   // missing ancestor or cycle
     seen[key] = true;
-    chain.push({ key: key, descriptor: descriptor });
-    ref = descriptor.childOf;                        // advance up the chain
+    var ancestor = { key: key, descriptor: descriptor };
+    if (isScopeRoot) ancestor.scopeRoot = true;
+    chain.push(ancestor);
+    isScopeRoot = !!descriptor.scopeRoot;
+    ref = descriptor.scopeRoot || descriptor.childOf;
   }
   chain.reverse();            // root -> immediate parent for outermost-first scoping
   return chain;

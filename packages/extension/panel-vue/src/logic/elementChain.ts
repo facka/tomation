@@ -3,7 +3,7 @@ import { resolveTargetLabel } from '@/logic/stepLabel';
 
 /**
  * A single node in an element's resolution chain: the element itself, or one of
- * its `childOf` ancestors, resolved from the spec's `pageElements` map. Each
+ * its `childOf` or `scopeRoot` ancestors, resolved from the spec's `pageElements` map. Each
  * node carries enough to render it as an inspectable badge and to build a
  * highlight request for it.
  */
@@ -31,8 +31,8 @@ export interface HighlightDescriptor {
 
 /**
  * Build the ordered resolution chain for an element key: the element itself
- * first, followed by each `childOf` ancestor walking up the spec's pageElements
- * map. Stops when there is no further `childOf`, when an ancestor key is missing
+ * first, followed by each ancestor walking up the spec's pageElements
+ * map. Stops when there is no further parent, when an ancestor key is missing
  * from pageElements, or when a cycle is detected (a key already visited), so the
  * result is always finite.
  *
@@ -63,8 +63,10 @@ export function buildElementChain(
       isSelf,
     });
     isSelf = false;
-    // Advance to the childOf parent, if any. A missing descriptor ends the chain.
-    key = descriptor?.childOf;
+    const ref: string | undefined = descriptor?.scopeRoot || descriptor?.childOf;
+    key = ref && pageElements && !pageElements[ref]
+      ? Object.keys(pageElements).find((candidate) => pageElements[candidate].where?.id === ref) ?? ref
+      : ref;
   }
 
   return chain;

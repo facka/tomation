@@ -17,7 +17,7 @@ import type { PageElement } from '@/types/spec';
  * are not fully reproduced (a note is appended when present).
  *
  * @param descriptor - the element descriptor resolved from pageElements[entry.target]
- * @param parentDescriptor - the resolved parent descriptor when descriptor.childOf is set
+ * @param parentDescriptor - the resolved parent descriptor, if any
  * @returns runnable JS as a string (never executed here)
  */
 export function buildFinderSnippet(

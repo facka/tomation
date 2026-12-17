@@ -194,6 +194,9 @@ The `.childOf()` and `.where()` methods can be chained in any order:
 const child = is.INPUT.childOf(parentForm).where(typeIs('text')).as('Text Input')
 ```
 
+Parents can themselves use `.childOf()`; the full chain is resolved from the
+outermost parent inward, including component roots.
+
 #### Relative DOM navigation with `.navigate(path)`
 
 When a target element lacks unique identifiers, use `.navigate(path)` to reach it by traversing the DOM from a nearby identifiable anchor element. The method accepts a comma-separated string of navigation steps and is chainable with `.where()`, `.childOf()`, and `.as()` in any order.

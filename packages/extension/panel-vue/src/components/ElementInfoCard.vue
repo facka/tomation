@@ -86,7 +86,7 @@ const isCellRemoved = computed(
 const isCellHidden = computed(() => cellHovered.hidden === true);
 
 
-// The full resolution chain: self first, then each childOf ancestor.
+// The full resolution chain: self first, then each ancestor.
 const chain = computed(() => buildElementChain(props.elementKey, props.pageElements));
 
 // The inspected element itself (first node), used for the header + own metadata.

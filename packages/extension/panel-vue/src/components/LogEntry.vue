@@ -4,6 +4,7 @@ import type { LogEntry } from '@/types/store';
 import type { PageElement } from '@/types/spec';
 import { resolveTargetLabel, getAssertSuffix, describeCondition, buildCellTargetLabel } from '@/logic/stepLabel';
 import { buildFinderSnippet } from '@/logic/finderSnippet';
+import { buildElementChain } from '@/logic/elementChain';
 import { useElementHighlight } from '@/composables/useElementHighlight';
 import ElementInfoCard from '@/components/ElementInfoCard.vue';
 
@@ -27,7 +28,7 @@ const showRemovedMessage = ref(false);
 
 // The element key whose ElementInfoCard is currently open, or null when closed.
 // Opened by clicking an element badge; shows the element's metadata and its
-// childOf parent chain, each parent hoverable to highlight it on the page.
+// parent chain, each parent hoverable to highlight it on the page.
 const openCardKey = ref<string | null>(null);
 
 function toggleCard(key: string | undefined) {
@@ -326,7 +327,7 @@ const finderSnippet = computed(() => {
   const target = props.entry.target ?? '';
   const descriptor = props.pageElements?.[target];
   if (!descriptor) return '';
-  const parent = descriptor.childOf ? props.pageElements?.[descriptor.childOf] : null;
+  const parent = buildElementChain(target, props.pageElements)[1]?.descriptor;
   return buildFinderSnippet(descriptor, parent);
 });
 

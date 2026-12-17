@@ -1238,10 +1238,12 @@ function applyNavigateSteps(anchor, steps) {
  * requirement is that an unresolvable root fails immediately with no retry.
  *
  * @param {{tag?: string, where?: object, xpath?: string}} descriptor - root descriptor
+ * @param {Element|Document} [parentNode] - ancestor scope for the root lookup
  * @returns {Element|null} the resolved Root_Element, or null when none matches now
  */
-function resolveScopeRootElement(descriptor) {
+function resolveScopeRootElement(descriptor, parentNode) {
   if (!descriptor) return null;
+  var root = parentNode || document;
 
   // Resolve the root ANCHOR (by xpath or tag+where), then apply the root
   // descriptor's own `navigate` hops if present — exactly as the parent-scoped
@@ -1255,7 +1257,7 @@ function resolveScopeRootElement(descriptor) {
     try {
       var result = document.evaluate(
         descriptor.xpath,
-        document,
+        root,
         null,
         XPathResult.ORDERED_NODE_SNAPSHOT_TYPE,
         null
@@ -1271,12 +1273,12 @@ function resolveScopeRootElement(descriptor) {
       return null;
     }
   } else if (descriptor.tag) {
-    var candidates = document.querySelectorAll(descriptor.tag);
+    var candidates = root.querySelectorAll(descriptor.tag);
     var where = descriptor.where || {};
     var nthTarget = (typeof where.isNthElement === 'number') ? where.isNthElement : null;
     var matchIndex = 0;
     for (var k = 0; k < candidates.length; k++) {
-      if (matchesWhere(candidates[k], where, null)) {
+      if (matchesWhere(candidates[k], where, root === document ? null : root)) {
         matchIndex++;
         if (nthTarget === null || matchIndex === nthTarget) {
           anchor = candidates[k];
@@ -1412,7 +1414,8 @@ function findElementWithParent(stepMessage) {
   // A locator without a scopeRoot falls through to the ordinary paths below and
   // resolves against the document root exactly as today (Req 4.4). Highlighting is
   // untouched: this only changes which element the finder resolves.
-  if (stepMessage.scopeRoot && stepMessage.scopeRoot.descriptor) {
+  if (stepMessage.scopeRoot && stepMessage.scopeRoot.descriptor &&
+      !(stepMessage.parentChain && stepMessage.parentChain.length)) {
     var rootElement = resolveScopeRootElement(stepMessage.scopeRoot.descriptor);
     if (!rootElement) {
       // Root unresolvable now: surface immediately via the locator-not-found path
@@ -1598,6 +1601,20 @@ function findElementWithParent(stepMessage) {
     parentChain.forEach(function (ancestor) {
       chainPromise = chainPromise.then(function (state) {
         if (!state.ok) return state; // short-circuit on an earlier failure
+        if (ancestor.scopeRoot) {
+          var root = resolveScopeRootElement(ancestor.descriptor, state.scope);
+          if (!root) {
+            var error = 'Component root element not found: ' + stepMessage.target;
+            var trace = emptyTrace();
+            trace.scope = 'scope-root';
+            trace.action = action;
+            trace.error = error;
+            trace.parent = { resolved: false, key: ancestor.key };
+            return { ok: false, error: error, findTrace: trace };
+          }
+          tagElementKey(root, ancestor.key);
+          return { ok: true, scope: root };
+        }
         return findElement(ancestor.descriptor, state.scope, finderOptions)
           .then(function (anchor) {
             // Navigate-then-scope preserved per ancestor (Req 6.6).
@@ -1625,6 +1642,7 @@ function findElementWithParent(stepMessage) {
     // find-trace, preserving element-find-trace behavior.
     var immediate = parentChain[parentChain.length - 1];
     var immediateDescriptor = immediate.descriptor;
+    var targetHasScopeRoot = !!(stepMessage.scopeRoot && immediate.scopeRoot);
 
     return chainPromise.then(function (state) {
       // A parent-resolution failure short-circuited the chain: return it as-is.
@@ -1639,7 +1657,7 @@ function findElementWithParent(stepMessage) {
           // Child resolved but a navigate hop failed.
           if (result && result.ok === false) {
             var navTrace = emptyTrace();
-            navTrace.scope = 'parent-scoped';
+            navTrace.scope = targetHasScopeRoot ? 'scope-root' : 'parent-scoped';
             navTrace.action = action;
             navTrace.error = 'Element not found: ' + stepMessage.target;
             navTrace.navigate = {
@@ -1658,9 +1676,19 @@ function findElementWithParent(stepMessage) {
           // immediate (last) parentChain entry's descriptor and finalScope.
           var preservedError = 'Element with parent ' + getElementXPath(finalScope) + ' not found: ' + stepMessage.target + error.message;
           var trace = (error && error.findTrace) || emptyTrace();
-          trace.scope = 'parent-scoped';
+          trace.scope = targetHasScopeRoot ? 'scope-root' : 'parent-scoped';
           trace.action = action;
           trace.error = preservedError;
+
+          if (targetHasScopeRoot) {
+            trace.parent = {
+              resolved: true,
+              identifier: getElementXPath(finalScope),
+              key: immediate.key,
+              scopedToParent: true
+            };
+            return { ok: false, error: preservedError, findTrace: trace };
+          }
 
           var matchCount = 0;
           if (immediateDescriptor && immediateDescriptor.tag) {
