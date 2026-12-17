@@ -48,8 +48,8 @@ async function quickRunTest(test: TestEntry, index: number) {
   const executionSpeed = savedConfig?.executionSpeed ?? 'NORMAL';
 
   const config: RunConfig = {
-    allowContinueOnFailure: false,
-    allowRetryOnFailure: false,
+    allowContinueOnFailure: savedConfig?.allowContinueOnFailure ?? true,
+    allowRetryOnFailure: savedConfig?.allowRetryOnFailure ?? true,
     executionSpeed,
   };
 
@@ -84,8 +84,8 @@ async function quickRunAutomation(automation: AutomationEntry, index: number) {
   const executionSpeed = savedConfig?.executionSpeed ?? 'NORMAL';
 
   const config: RunConfig = {
-    allowContinueOnFailure: false,
-    allowRetryOnFailure: false,
+    allowContinueOnFailure: savedConfig?.allowContinueOnFailure ?? true,
+    allowRetryOnFailure: savedConfig?.allowRetryOnFailure ?? true,
     executionSpeed,
   };
 
@@ -113,8 +113,8 @@ async function quickRunInstance(instance: AutomationInstance, source: Automation
   const executionSpeed = savedConfig?.executionSpeed ?? 'NORMAL';
 
   const config: RunConfig = {
-    allowContinueOnFailure: false,
-    allowRetryOnFailure: false,
+    allowContinueOnFailure: savedConfig?.allowContinueOnFailure ?? true,
+    allowRetryOnFailure: savedConfig?.allowRetryOnFailure ?? true,
     executionSpeed,
   };
 

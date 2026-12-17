@@ -1368,8 +1368,8 @@ function applySpeedDelay(speed) {
 
 /** Default configuration (v1 behavior when no config is provided) */
 var DEFAULT_RUN_CONFIG = {
-  allowContinueOnFailure: false,
-  allowRetryOnFailure: false,
+  allowContinueOnFailure: true,
+  allowRetryOnFailure: true,
   executionSpeed: 'FAST'
 };
 
@@ -1391,8 +1391,8 @@ var runState = {
   failedStepIndex: null,
   retryAttempt: 0,
   config: {
-    allowContinueOnFailure: false,
-    allowRetryOnFailure: false,
+    allowContinueOnFailure: true,
+    allowRetryOnFailure: true,
     executionSpeed: 'FAST'
   },
   tabStack: [],
@@ -1464,8 +1464,8 @@ function resetRunState() {
   runState.failedStepIndex = null;
   runState.retryAttempt = 0;
   runState.config = {
-    allowContinueOnFailure: false,
-    allowRetryOnFailure: false,
+    allowContinueOnFailure: true,
+    allowRetryOnFailure: true,
     executionSpeed: 'FAST'
   };
   runState.tabStack = [];
@@ -4729,8 +4729,8 @@ function handleRunTest(message) {
   var testIndex = message.testIndex;
   var checkedSteps = message.checkedSteps;
   var config = message.config || {
-    allowContinueOnFailure: false,
-    allowRetryOnFailure: false,
+    allowContinueOnFailure: true,
+    allowRetryOnFailure: true,
     executionSpeed: 'FAST'
   };
 
@@ -4783,8 +4783,8 @@ function handleRunAutomation(message) {
   var params = message.params || {};
   var checkedSteps = message.checkedSteps;
   var config = message.config || {
-    allowContinueOnFailure: false,
-    allowRetryOnFailure: false,
+    allowContinueOnFailure: true,
+    allowRetryOnFailure: true,
     executionSpeed: 'FAST'
   };
 

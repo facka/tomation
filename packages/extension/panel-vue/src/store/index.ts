@@ -485,8 +485,8 @@ async function saveFavourites(
 const VALID_SPEEDS = ['FAST', 'NORMAL', 'SLOW'] as const;
 
 const DEFAULT_TEST_PLAN_CONFIG: RunConfig = {
-  allowContinueOnFailure: false,
-  allowRetryOnFailure: false,
+  allowContinueOnFailure: true,
+  allowRetryOnFailure: true,
   executionSpeed: 'NORMAL',
 };
 

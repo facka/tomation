@@ -269,8 +269,8 @@ function importAll(data, conflictCallback) {
  * Default test plan configuration values.
  */
 var DEFAULT_TEST_PLAN_CONFIG = {
-  allowContinueOnFailure: false,
-  allowRetryOnFailure: false,
+  allowContinueOnFailure: true,
+  allowRetryOnFailure: true,
   executionSpeed: 'NORMAL'
 };
 

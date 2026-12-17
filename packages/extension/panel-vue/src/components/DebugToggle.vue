@@ -32,6 +32,8 @@ function toggle() {
     @click="toggle"
   >
     <font-awesome-icon
+      class="debug-toggle-icon"
+      :class="props.modelValue ? 'enabled' : 'disabled'"
       :icon="['fas', props.modelValue ? 'bug' : 'bug-slash']"
       aria-hidden="true"
     />
@@ -63,5 +65,13 @@ function toggle() {
   color: var(--accent, #4f9eff);
   border-color: var(--accent, #4f9eff);
   background: var(--accent-subtle, rgba(79, 158, 255, 0.1));
+}
+
+.debug-toggle-icon.enabled {
+  color: var(--success, #2da44e);
+}
+
+.debug-toggle-icon.disabled {
+  color: var(--error, #cf222e);
 }
 </style>

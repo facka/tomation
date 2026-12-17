@@ -18,11 +18,10 @@ const { send } = useMessaging();
 // --- Refs ---
 
 const paramFormRef = ref<InstanceType<typeof ParamForm> | null>(null);
-const debugMode = ref(false);
+const debugMode = ref(true);
 const executionSpeed = ref<'FAST' | 'NORMAL' | 'SLOW'>('NORMAL');
 const checkedSteps = ref<Array<number | string>>([]);
 const paramValues = ref<Record<string, unknown>>({});
-const persistedConfig = ref<Partial<RunConfig> | undefined>(undefined);
 const dataSeeds = ref<Record<string, number | null>>({});
 const showDuplicateDialog = ref(false);
 const duplicateLabel = ref('');
@@ -161,14 +160,8 @@ onMounted(async () => {
     const runnableIndex = runnable.value.index;
     const config = await store.getTestPlanConfig(specId, runnableIndex);
     if (config) {
-      persistedConfig.value = config;
-    } else if (isAutomation.value) {
-      // Default automations to debug mode enabled
-      persistedConfig.value = {
-        allowContinueOnFailure: true,
-        allowRetryOnFailure: true,
-        executionSpeed: 'NORMAL',
-      };
+      debugMode.value = config.allowContinueOnFailure || config.allowRetryOnFailure;
+      executionSpeed.value = config.executionSpeed;
     }
     // Load persisted data seeds
     const seeds = await store.getDataSeeds(specId, runnableIndex);
